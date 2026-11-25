@@ -148,14 +148,34 @@ page ──AG-UI──▶ mim /agui ──chat (SSE)──▶ Muster ──▶ c
 
 ## Team Time report (Jira + Tempo)
 
-A fixed report page at `<mim>/team-time.html` (React, no CopilotKit), ported from the v3 design mockup: **Time by
-phase** (hours per SDLC phase, mix over time, per person or phase) and **Hours** (exact timesheet per month or ISO week,
-drill-down to every worklog, CSV export). The Load view of the mockup (capacity, forecast, check-ins) is not built yet.
+A fixed report page, the mim's default (`<mim>/`, also `<mim>/team-time.html`; React, no CopilotKit), with two tabs:
+**Hours** (exact timesheet per month or whole ISO week, drill-down to every worklog, CSV export) and **Team load** (each
+person's hours in every project against the hours their Tempo schedule requires). **Time by phase** is hidden (its code
+stays in `TimeByPhase.tsx`; `#view=time` opens Hours). Both tabs follow the Zoara executive report's rules:
+
+- Worklogs on tickets with an excluded resolution (Won't Do, Duplicate, Declined, Cannot Reproduce, Known Error,
+  Hardware failure, Software failure; `TEAM_EXCLUDE_RESOLUTION` changes the list, `none` keeps everything) are left out
+  of every figure, in all three tabs and in `getTeamTime`. The sync drops them once, so the tabs agree to the minute.
+- Hours, **Export report (HTML)**: one file with the report and its data (`web/vite.export.config.ts` builds the page
+  as a single file, `team-time-export.html`; `src/teamtime/export.ts` fills it with the snapshot and the current view).
+  It opens offline in any browser; period, people, weeks or months, forecast, entries and CSV work as on the mim. It
+  holds every person's hours for the synced 24 months (not Team load's data) and keeps the day it was exported.
+- Hours, Weeks view: whole Monday-to-Sunday weeks, each under the month of its Thursday; "Last 3 / 6 / 12 months" are
+  12 / 24 / 52 whole weeks plus the week in progress. Months view: a preset of whole months is compared with the same
+  days that many months earlier; no % when the earlier period starts before the data does.
+- Team load: over capacity above 105%, full from 90%, few hours below 25% (`LOAD` in `web/src/teamtime/model.ts`);
+  the last 2 whole weeks per person, "Remind to log" when both were below 25%; people with more than half of their time
+  on other projects listed last. Its own release and period ("Since the release started"), within the last 120 days the
+  sync reads. Where the hours went: this release (Fix Version), not in a release yet (through its epic), overhead
+  (`TEAM_OVERHEAD_EPICS`), other work of the project, other projects. A name opens the person's tickets along the
+  timeline; a Logged figure opens the worklogs behind it.
 
 - `POST /team-time/sync` (`mim/src/teamtime.js`) reads every Tempo worklog of the last `TEAM_HISTORY_MONTHS` (24) for
   `TEAM_PROJECTS` (ZR), plus `TEAM_EXTRA_WORKLOGS` (`BES:Hassan Hasan Qadri`: only these people's BES worklogs), then
-  the tickets, people (inactive Jira users = former members) and the board's sprints from Jira. It stores one compact
-  snapshot (~600 KB) in the mim's storage, in about 20 s. The page's **Sync from Tempo** button calls it.
+  the tickets, people (inactive Jira users = former members) and the board's sprints from Jira. For Team load it also
+  reads, for everyone who logged time in the last 120 days, their worklogs in every project and their Tempo schedule.
+  It stores one compact snapshot (~800 KB) in the mim's storage, in about 40 s. The page's **Sync from Tempo** button
+  calls it.
 - `GET /team-time/data` returns the snapshot; the page computes every view from it in minutes, so totals tie to Tempo.
 - The chat agent gets a `getTeamTime` server tool (totals by phase and person for a date range).
 - Phase rules: `mim/src/phases.js` (component, then Bug, then label Testing/UX-UI, then the parent). Change a rule and

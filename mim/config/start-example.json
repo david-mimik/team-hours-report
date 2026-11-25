@@ -19,6 +19,7 @@
     "TEAM_PROJECTS": "ZR",
     "TEAM_EXTRA_WORKLOGS": "",
     "TEAM_HISTORY_MONTHS": "24",
+    "TEAM_OVERHEAD_EPICS": "ZR-44,ZR-3096,ZR-679,ZR-683",
     "CHAT_ENGINE": "claude",
     "MUSTER_URL": "http://127.0.0.1:5191",
     "MUSTER_API_KEY": "",

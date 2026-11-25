@@ -1,11 +1,11 @@
 {
   "name": "team-hours-report-web",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && vite build -c vite.export.config.ts",
     "preview": "vite preview"
   },
   "dependencies": {

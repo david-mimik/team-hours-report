@@ -5,16 +5,32 @@
 //
 // Env: TEAM_PROJECTS (Jira project keys, default ZR; the first one's board gives the sprints),
 //      TEAM_EXTRA_WORKLOGS ("BES:Name One|Name Two;OTHER:Name": other projects' worklogs, only by these people),
-//      TEAM_HISTORY_MONTHS (default 24, so a 12-month period still has a previous period to compare with).
+//      TEAM_HISTORY_MONTHS (default 24, so a 12-month period still has a previous period to compare with),
+//      TEAM_EXCLUDE_RESOLUTION (resolutions whose tickets' worklogs are left out, separated by commas; unset: Won't Do,
+//      Duplicate, Declined, Cannot Reproduce, Known Error, Hardware failure, Software failure; "none": none left out).
 //
 // Snapshot (v1): { v, asOf, from, to, jiraBase, phases, people: [[name, active]], sprints: [[name, start, end, state]],
-//   issues: { KEY: [summary, phase, how] }, logs: [[date, person, KEY, minutes, description]] }
+//   issues: { KEY: [summary, phase, how] }, logs: [[date, person, KEY, minutes, description]],
+//   excluded: { resolutions, worklogs, minutes },
+//   load: { from, to, logs: [[date, person, KEY, minutes]], req: [[date, person, minutes]], sched: [person],
+//           tickets: { KEY: [summary, epic, fixVersions, epicRelease, isEpic] }, versions: [[name, start, date, released]],
+//           overhead: [epic KEY] } }
+// load (Team load): the last LOAD_DAYS days of every worklog the team logged in ANY project, and the hours Tempo requires
+// of each of them per day (their schedule); sched lists the people Tempo has a schedule for. The team: everyone with a
+// worklog in logs over those days. The same resolutions are left out there too. For the first project's tickets, tickets
+// gives what Team load sorts the hours by (the Zoara executive report's rule): the ticket's Fix Versions, its epic (its
+// parent when that is an epic; for a sub-task, its parent's), and the epic's release (the epic's own Fix Version, else the
+// newest release among its tickets' Fix Versions). TEAM_OVERHEAD_EPICS lists the epics whose hours are overhead.
 const atlassian = require('./atlassian');
 const phases = require('./phases');
 
 const TAG = 'teamtime';
 const KEY = 'teamtime:snapshot';
 const PART = 256 * 1024;
+const LOAD_DAYS = 120;
+const EXCLUDED = ["Won't Do", 'Duplicate', 'Declined', 'Cannot Reproduce', 'Known Error', 'Hardware failure', 'Software failure'];
+const excludedOf = (v) => (!String(v || '').trim() ? EXCLUDED : /^none$/i.test(String(v).trim()) ? [] : String(v).split(',').map((x) => x.trim()).filter(Boolean));
+const isExcluded = (list, x) => !!(x && x.fields && x.fields.resolution && list.indexOf(x.fields.resolution.name) >= 0);
 
 const uniq = (list) => list.filter((x, i, a) => a.indexOf(x) === i);
 const iso = (d) => d.toISOString().slice(0, 10);
@@ -55,6 +71,7 @@ async function sync() {
   const projects = String(env.TEAM_PROJECTS || 'ZR').split(',').map((x) => x.trim()).filter(Boolean);
   const extra = extraOf(env.TEAM_EXTRA_WORKLOGS);
   const months = Number(env.TEAM_HISTORY_MONTHS) || 24;
+  const exclude = excludedOf(env.TEAM_EXCLUDE_RESOLUTION);
   const now = new Date();
   const to = iso(now);
   const from = iso(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - months, 1)));
@@ -78,7 +95,7 @@ async function sync() {
   });
 
   // 3. the tickets and their phase; a ticket with no rule of its own takes its parent's
-  const fields = ['summary', 'components', 'issuetype', 'labels', 'parent'];
+  const fields = ['summary', 'components', 'issuetype', 'labels', 'parent', 'resolution'];
   const issues = await atlassian.issuesById(s, uniq(logs.map((w) => String(w.issue && w.issue.id)).filter(Boolean)), fields);
   const byKey = {};
   const byId = {};
@@ -95,8 +112,17 @@ async function sync() {
     const up = parent && phases.ownRule(parent.fields);
     return up ? [up[0], `Parent ${parent.key}: ${up[1]}`] : [phases.UNCLASSIFIED, ''];
   };
+  // worklogs on tickets with an excluded resolution (Won't Do, Duplicate, ...) are not real work: left out of everything
+  const excluded = { resolutions: exclude, worklogs: 0, minutes: 0 };
+  logs = logs.filter((w) => {
+    if (!isExcluded(exclude, byId[String(w.issue && w.issue.id)])) return true;
+    excluded.worklogs += 1;
+    excluded.minutes += Math.round((w.timeSpentSeconds || 0) / 60);
+    return false;
+  });
   const out = {};
   issues.forEach((x) => {
+    if (isExcluded(exclude, x)) return;
     const ph = phaseOf(x);
     out[x.key] = [x.fields.summary || '', ph[0], ph[1]];
   });
@@ -117,9 +143,11 @@ async function sync() {
   }).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]));
 
   const sprints = (await atlassian.sprints(s, projects[0])).map((x) => [x.name, x.start, x.end, x.state]);
+  const overhead = String(env.TEAM_OVERHEAD_EPICS || '').split(',').map((x) => x.trim()).filter(Boolean);
+  const load = await teamLoad(s, logs, personIx, exclude, iso(new Date(now.getTime() - (LOAD_DAYS - 1) * 864e5)), to, projects[0], overhead);
   const snapshot = {
     v: 1, asOf: new Date().toISOString(), from, to, jiraBase: s.jiraBase, projects: projects.concat(extra.map((x) => x.project)),
-    phases: phases.PHASES, people, sprints, issues: out, logs: rows,
+    phases: phases.PHASES, people, sprints, issues: out, logs: rows, excluded, load,
   };
   const text = JSON.stringify(snapshot);
   putBig(KEY, text);
@@ -142,7 +170,93 @@ async function sync() {
     sprints: sprints.length, bytes: text.length, hours: Math.round(total / 6) / 10, unclassifiedHours: Math.round(unclassified / 6) / 10,
     unmappedComponentHours: Object.keys(unmapped).map((c) => ({ component: c, hours: Math.round(unmapped[c] / 6) / 10 })),
     bugHoursFiledByComponent: Math.round(bugsByComponent / 6) / 10,
+    excludedWorklogs: excluded.worklogs, excludedHours: Math.round(excluded.minutes / 6) / 10,
+    loadPeople: load.people, loadWorklogs: load.logs.length, loadNoSchedule: load.people - load.sched.length,
   };
+}
+
+// Team load: every worklog of the team in any project over [from, to], and the hours Tempo requires of each of them.
+// teamLogs: the team's worklogs already kept (their authors in the window are the team); personIx: accountId -> person.
+async function teamLoad(s, teamLogs, personIx, exclude, from, to, main, overhead) {
+  const team = uniq(teamLogs.filter((w) => w.startDate >= from && w.author && w.author.accountId).map((w) => w.author.accountId));
+  let logs = [];
+  const req = [];
+  const sched = [];
+  for (let i = 0; i < team.length; i++) {
+    const id = team[i];
+    (await atlassian.userWorklogs(s, id, from, to)).forEach((w) => { w.who = id; logs.push(w); });
+    // a person with no schedule in Tempo gets 8 h a weekday on the page; a refused read counts as no schedule
+    const days = await atlassian.schedule(s, id, from, to).catch(() => null);
+    if (days && days.length) {
+      sched.push(personIx[id]);
+      days.forEach((d) => req.push([d.date, personIx[id], Math.round((d.requiredSeconds || 0) / 60)]));
+    }
+  }
+  const issues = await atlassian.issuesById(s, uniq(logs.map((w) => String(w.issue && w.issue.id)).filter(Boolean)),
+    ['resolution', 'summary', 'parent', 'fixVersions', 'issuetype']);
+  const byId = {};
+  issues.forEach((x) => { byId[String(x.id)] = x; });
+  const { tickets, versions } = await releaseInfo(s, issues.filter((x) => !isExcluded(exclude, x)), main, exclude);
+  const rows = logs.filter((w) => !isExcluded(exclude, byId[String(w.issue && w.issue.id)])).map((w) => {
+    const it = byId[String(w.issue && w.issue.id)];
+    return [w.startDate, personIx[w.who], it ? it.key : `#${w.issue && w.issue.id}`, Math.round((w.timeSpentSeconds || 0) / 60)];
+  }).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]));
+  return { from, to, people: team.length, logs: rows, req, sched, tickets, versions, overhead };
+}
+
+const isEpic = (t) => !!t && (t.hierarchyLevel === 1 || t.name === 'Epic');
+
+// For Team load's categories: every ticket's summary, and for the main project's: its epic, Fix Versions and the epic's
+// release. Versions: the main project's, not archived. (Ported from the Zoara executive report, shared/sources.js epicsFor.)
+async function releaseInfo(s, issues, main, exclude) {
+  const vs = await atlassian.jira(s, 'Jira versions', `/rest/api/3/project/${encodeURIComponent(main)}/versions`);
+  const versions = (vs || []).filter((v) => !v.archived).map((v) => [v.name, v.startDate || '', v.releaseDate || '', v.released ? 1 : 0]);
+  const order = {};
+  versions.filter((v) => v[2]).sort((a, b) => (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0)).forEach((v, i) => { order[v[0]] = i; });
+  const own = issues.filter((x) => x.key.split('-')[0] === main);
+  const epicOf = {};
+  const up = [];
+  own.forEach((x) => {
+    const f = x.fields, p = f.parent;
+    if (isEpic(f.issuetype)) epicOf[x.key] = x.key;
+    else if (!p) epicOf[x.key] = '';
+    else if (isEpic(p.fields && p.fields.issuetype)) epicOf[x.key] = p.key;
+    else up.push(p.key);
+  });
+  const via = {};
+  const ups = uniq(up);
+  for (let i = 0; i < ups.length; i += 100) {
+    (await atlassian.searchAll(s, `key in (${ups.slice(i, i + 100).join(',')})`, ['parent'])).forEach((x) => {
+      const p = x.fields && x.fields.parent;
+      via[x.key] = p && isEpic(p.fields && p.fields.issuetype) ? p.key : '';
+    });
+  }
+  own.forEach((x) => { if (epicOf[x.key] === undefined) epicOf[x.key] = via[x.fields.parent.key] || ''; });
+  // the epic's release: its own Fix Version (one with a date), else the newest among its tickets' (excluded resolutions out)
+  const epics = uniq(Object.keys(epicOf).map((k) => epicOf[k]).filter(Boolean));
+  const rel = {};
+  for (let i = 0; i < epics.length; i += 100) {
+    (await atlassian.searchAll(s, `key in (${epics.slice(i, i + 100).join(',')})`, ['fixVersions'])).forEach((x) => {
+      rel[x.key] = ((x.fields.fixVersions || []).find((v) => order[v.name] !== undefined) || {}).name || '';
+    });
+  }
+  const bare = epics.filter((k) => !rel[k]);
+  for (let i = 0; i < bare.length; i += 50) {
+    (await atlassian.searchAll(s, `parent in (${bare.slice(i, i + 50).join(',')}) AND issuetype != Epic`, ['parent', 'fixVersions', 'resolution']))
+      .filter((x) => !isExcluded(exclude, x))
+      .forEach((x) => (x.fields.fixVersions || []).forEach((v) => {
+        const pk = x.fields.parent.key;
+        if (order[v.name] !== undefined && (!rel[pk] || order[v.name] > order[rel[pk]])) rel[pk] = v.name;
+      }));
+  }
+  const tickets = {};
+  issues.forEach((x) => {
+    const f = x.fields;
+    const ep = epicOf[x.key];
+    tickets[x.key] = ep === undefined ? [f.summary || '', '', [], '', 0]
+      : [f.summary || '', ep, (f.fixVersions || []).map((v) => v.name), (ep && rel[ep]) || '', isEpic(f.issuetype) ? 1 : 0];
+  });
+  return { tickets, versions };
 }
 
 function raw() {

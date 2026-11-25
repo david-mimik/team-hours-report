@@ -135,4 +135,22 @@ async function worklogs(s, projectId, from, to) {
   return out;
 }
 
-module.exports = { settings, jira, searchAll, issuesById, users, project, board, sprints, worklogs };
+// Every Tempo worklog of one person between two dates, in any project (Team load).
+async function userWorklogs(s, accountId, from, to) {
+  let url = `${s.tempoBase}/worklogs/user/${encodeURIComponent(accountId)}?from=${from}&to=${to}&limit=1000`;
+  let out = [];
+  while (url) {
+    const r = await tempo(s, 'Tempo worklogs of a person', url);
+    out = out.concat(r.results || []);
+    url = (r.metadata && r.metadata.next) || null;
+  }
+  return out;
+}
+
+// The hours Tempo requires of one person each day (working days, holidays): [{ date, requiredSeconds, type }].
+async function schedule(s, accountId, from, to) {
+  const r = await tempo(s, 'Tempo schedule', `${s.tempoBase}/user-schedule/${encodeURIComponent(accountId)}?from=${from}&to=${to}`);
+  return (r && r.results) || [];
+}
+
+module.exports = { settings, jira, searchAll, issuesById, users, project, board, sprints, worklogs, userWorklogs, schedule };

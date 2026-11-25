@@ -1,12 +1,13 @@
-// Hours: an exact timesheet for closing a period. ISO weeks (Mon–Sun) split at month ends, every number a sum of
-// Tempo worklogs in minutes. Scorecards compare with the previous period; no phase colours or check-ins. A forecast of
+// Hours: an exact timesheet for closing a period. Whole ISO weeks (Mon–Sun, each under the month of its Thursday), every
+// number a sum of Tempo worklogs in minutes (worklogs on Won't Do and duplicate tickets are left out by the sync). Scorecards compare with the previous period; no phase colours or check-ins. A forecast of
 // the next 3 weeks is optional, shown apart and never added to a total or the export.
 import { useMemo, useState } from 'react';
 import {
-  addMonths, dd, DD, forecastRange, forecastWeeks, inScope, isoWeek, logsIn, MON, MONL, minutesByPerson, monthEnd, plusD, prevRange, wdays,
+  addMonths, dd, DD, forecastRange, forecastWeeks, inScope, isoWeek, logsIn, MON, MONL, minutesByPerson, mondayOf, monthEnd, plusD, prevRange, wdays,
   type Data, type Log, type Person, type Range,
 } from './model';
-import { rememberForecast, type State } from './state';
+import { exported, exportHtml } from './export';
+import { rememberForecast, toHash, type State } from './state';
 import { SortTh, sortRows, tip, toast, Who } from './ui';
 
 type Props = { data: Data; rg: Range; today: string; st: State; set: (p: Partial<State>) => void };
@@ -16,22 +17,42 @@ type Drill = { pi: number | null; a: string; b: string; proj?: string; title: st
 const dShort = (s: string) => MON[+s.slice(5, 7) - 1] + ' ' + +s.slice(8, 10);
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-// the ISO weeks that touch a month, clipped to the month and to the period
-function weeksOf(ym: string, ra: string, rb: string, today: string) {
+// A month's ISO weeks, whole (Monday to Sunday), each under the month of its Thursday, so a week is never split at a
+// month end; the first and last month also take the weeks that overlap the period's start and end, which alone cut one.
+function weeksOf(ym: string, firstMonth: boolean, lastMonth: boolean, ra: string, rb: string, today: string) {
   const first = ym + '-01', last = monthEnd(ym), out: { w: number; a: string; b: string; open: boolean }[] = [];
-  for (let mon = plusD(first, -((DD(first).getUTCDay() + 6) % 7)); mon <= last; mon = plusD(mon, 7)) {
-    const sun = plusD(mon, 6);
-    let a = mon < first ? first : mon, b = sun > last ? last : sun;
-    if (a < ra) a = ra;
-    if (b > rb) b = rb;
+  for (let mon = plusD(mondayOf(first), -7); mon <= last; mon = plusD(mon, 7)) {
+    const sun = plusD(mon, 6), thu = plusD(mon, 3);
+    if (!((thu >= first && thu <= last) || (firstMonth && thu < first && sun >= ra) || (lastMonth && thu > last && mon <= rb))) continue;
+    const a = mon < ra ? ra : mon, b = sun > rb ? rb : sun;
     if (a > b) continue;
     out.push({ w: isoWeek(mon), a, b, open: (mon <= today && today <= sun) || a > today });
   }
   return out;
 }
 
-export function Hours({ data, rg, today, st, set }: Props) {
+// The period Hours shows. Weeks: a first week with fewer than seven days is left out, so every column is a whole week
+// (the period starts on its first Monday), and a closed period ends on its last Sunday; when no whole week fits, the
+// period is kept as it is. "Last 3 / 6 / 12 months" are 12 / 24 / 52 whole weeks plus the week in progress (a Sunday
+// closes it). Months, and the sprint presets: the period as chosen. (The Zoara executive report's rule.)
+const WHOLE_WEEKS: Record<string, number> = { months: 12, months6: 24, months12: 52 };
+function hoursRange(rg: Range, weeks: boolean, today: string) {
+  if (!weeks || /^(cur|last\d+)$/.test(rg.p)) return { a: rg.a, b: rg.b };
+  if (WHOLE_WEEKS[rg.p]) return { a: plusD(mondayOf(today), -7 * (DD(today).getUTCDay() === 0 ? WHOLE_WEEKS[rg.p] - 1 : WHOLE_WEEKS[rg.p])), b: today };
+  const b0 = rg.b >= today || plusD(mondayOf(rg.b), 6) === rg.b ? rg.b : plusD(mondayOf(rg.b), -1), b = b0 > rg.a ? b0 : rg.b;
+  const mon1 = mondayOf(rg.a) < rg.a ? plusD(mondayOf(rg.a), 7) : rg.a, end = b > today ? today : b;
+  return { a: mon1 <= end ? mon1 : rg.a, b };
+}
+
+// the same day n months earlier (the last day of a shorter month when it has no such day)
+const back = (s0: string, n: number) => {
+  const y = +s0.slice(0, 4), mo = +s0.slice(5, 7) - 1 - n, first = new Date(Date.UTC(y, mo, 1)), last = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
+  return first.toISOString().slice(0, 8) + String(Math.min(+s0.slice(8, 10), last)).padStart(2, '0');
+};
+
+export function Hours({ data, rg: chosen, today, st, set }: Props) {
   const [drill, setDrill] = useState<Drill | null>(null);
+  const rg = { ...chosen, ...hoursRange(chosen, st.hcols === 'week', today) }, trimmed = rg.a !== chosen.a || rg.b !== chosen.b;
   const fmtH = (m: number) => (st.format === 'dec' ? (m / 60).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.floor(m / 60) + ':' + String(Math.round(m) % 60).padStart(2, '0'));
   const hU = st.format === 'dec' ? ' h' : '';
   const nf = (v: number) => v.toLocaleString('en-US');
@@ -39,7 +60,7 @@ export function Hours({ data, rg, today, st, set }: Props) {
   const m = useMemo(() => {
     const months: string[] = [];
     for (let ym = rg.a.slice(0, 7); ym <= rg.b.slice(0, 7); ym = addMonths(ym, 1)) months.push(ym);
-    const groups = months.map((ym) => ({ ym, weeks: weeksOf(ym, rg.a, rg.b, today) })).filter((g) => g.weeks.length);
+    const groups = months.map((ym, k) => ({ ym, weeks: weeksOf(ym, k === 0, k === months.length - 1, rg.a, rg.b, today) })).filter((g) => g.weeks.length);
     const cols: Col[] = st.hcols === 'month'
       ? groups.map((g) => {
         const last = monthEnd(g.ym), a = g.ym + '-01' < rg.a ? rg.a : g.ym + '-01', b = last > rg.b ? rg.b : last;
@@ -66,14 +87,17 @@ export function Hours({ data, rg, today, st, set }: Props) {
     logsIn(data.logs, rg.a, rg.b).forEach((l) => { const v = projects.get(l.p) || []; if (!v.includes(l.proj)) v.push(l.proj); projects.set(l.p, v); });
     const main = data.snap.projects[0];
     projects.forEach((v) => v.sort((x, y) => (x === main ? -1 : y === main ? 1 : x.localeCompare(y))));
-    // the previous period (same number of days just before), with the same rule for who counts
-    const pr = prevRange(rg, today);
+    // the previous period, with the same rule for who counts: for a preset of whole months shown by month, the same days
+    // that many months earlier (Last 3 months, Sep 1 – Nov 10, against Jun 1 – Aug 10, as the month chart does); otherwise
+    // the same number of days just before
+    const align = st.hcols === 'month' && chosen.p !== 'custom', n = groups.length, end = rg.b > today ? today : rg.b;
+    const pr = align ? { a: back(rg.a, n), b: back(end, n) } : prevRange(rg, today);
     const prevBy = [...minutesByPerson(data.logs, pr.a, pr.b)].filter(([pi, mins]) => inScope(data.people[pi], mins, st.people) && mins > 0);
     // forecast history: each person's minutes in each of the last 8 full weeks
     const fw = forecastWeeks(today);
     const hist = fw.hist.map((h) => minutesByPerson(data.logs, h.a, h.b));
     return { groups, cols, span, people, projects, pr, prevBy, fw, hist };
-  }, [data, rg.a, rg.b, st.hcols, st.people, today]);
+  }, [data, rg.a, rg.b, chosen.p, st.hcols, st.people, today]);
 
   const { groups, cols, span, projects, pr, prevBy, fw, hist } = m;
   const rows = sortRows(m.people, st.sortH, (x) => x.p.name, (x) => x.tot);
@@ -83,8 +107,9 @@ export function Hours({ data, rg, today, st, set }: Props) {
   // scorecards, each against the previous period
   const nP = rows.filter((x) => x.tot > 0).length, avg = nP ? grand / nP : 0;
   const pGrand = prevBy.reduce((a, [, v]) => a + v, 0), pN = prevBy.length, pAvg = pN ? pGrand / pN : 0;
+  const first = data.logs.length ? data.logs[0].date : '', partial = !!first && pr.a < first;
   const delta = (now: number, before: number, kind: 'pct' | 'n') => {
-    if (!st.cmp || !before) return null;
+    if (!st.cmp || !before || partial) return null;
     const d = kind === 'pct' ? Math.round((100 * (now - before)) / before) : Math.round(now - before);
     return <span className={`delta ${d > 0 ? 'up' : d < 0 ? 'down' : 'flat'} neutral`} {...tip('Compared with the previous period', `${dd(pr.a)} – ${dd(pr.b)}: the same number of days just before the period.`)}>{d > 0 ? '▲' : d < 0 ? '▼' : '='} {Math.abs(d)}{kind === 'pct' ? '%' : ''}</span>;
   };
@@ -143,10 +168,6 @@ export function Hours({ data, rg, today, st, set }: Props) {
     ));
 
   // one chart: total hours per month, next to the same days n months earlier (n = months shown)
-  const back = (s0: string, n: number) => {
-    const y = +s0.slice(0, 4), mo = +s0.slice(5, 7) - 1 - n, first = new Date(Date.UTC(y, mo, 1)), last = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
-    return first.toISOString().slice(0, 8) + String(Math.min(+s0.slice(8, 10), last)).padStart(2, '0');
-  };
   const scopeSum = (a: string, b: string) => [...minutesByPerson(data.logs, a, b)].reduce((t, [pi, mins]) => t + (inScope(data.people[pi], mins, st.people) ? mins : 0), 0);
   const mt = groups.map((g) => {
     const last = monthEnd(g.ym), a = g.ym + '-01' < rg.a ? rg.a : g.ym + '-01', b = last > rg.b ? rg.b : last;
@@ -170,6 +191,14 @@ export function Hours({ data, rg, today, st, set }: Props) {
     toast(`Exported ${rows.length} people · ${a.download}`);
   }
 
+  // an offline copy of this report, as it is now (Hours, with every person's data, so the reader can filter)
+  const [busy, setBusy] = useState(false);
+  const exportPage = () => {
+    setBusy(true);
+    exportHtml(data.snap, today, toHash({ ...st, view: 'hours' }), `team-hours_${rg.a}_to_${endShown}.html`)
+      .then((n) => toast(`Exported the Hours report (${(n / 1048576).toFixed(1)} MB): open the file in any browser`), (e) => toast(`Export failed: ${(e as Error).message}`))
+      .finally(() => setBusy(false));
+  };
   const showDrill = (d: Drill) => { setDrill(d); setTimeout(() => document.getElementById('hDrill')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0); };
   const t3 = { lo: 3 * teamFc.lo, mid: 3 * teamFc.mid, hi: 3 * teamFc.hi };
   const endShown = rg.b > today ? today : rg.b;
@@ -196,14 +225,15 @@ export function Hours({ data, rg, today, st, set }: Props) {
               Forecast next 3 weeks
             </button>
             <button className="btn" onClick={exportCSV} disabled={!rows.length}>⇩ Export table (CSV)</button>
+            {!exported && <button className="btn" onClick={exportPage} disabled={busy} {...tip('Export the report (HTML)', 'One file with this report and its data: it opens offline in any browser, and the reader can change the period, people, weeks or months and open the entries. Every person’s hours for the synced 24 months are in it.')}>{busy ? 'Exporting…' : '⇩ Export report (HTML)'}</button>}
           </div>
         </div>
 
-        <div className="verified" style={{ marginTop: 12 }}>✓ Rows, columns and the total add up exactly and match Tempo to the minute: the same hours as Time by phase{cols.some((c) => c.open) && ` · the current ${st.hcols} is still open`}</div>
+        <div className="verified" style={{ marginTop: 12 }}>✓ Rows, columns and the total add up exactly and match Tempo to the minute{data.snap.excluded?.resolutions.length ? `, worklogs on ${data.snap.excluded.resolutions.slice(0, 2).join(' and ')} tickets left out` : ''}{trimmed ? ` · whole weeks only: ${dd(rg.a)} – ${dd(endShown)}` : ''}{cols.some((c) => c.open) && ` · the current ${st.hcols} is still open`}</div>
 
         <div className="kpis hk" role="group" aria-label="Summary">
           <div className="panel kpi"><div className="k">Total hours</div><div className="v">{fmtH(grand)}{hU}{delta(grand, pGrand, 'pct')}</div>
-            <div className="s">{dd(rg.a)}, {rg.a.slice(0, 4)} – {dd(endShown)}, {endShown.slice(0, 4)}{st.cmp ? ` · previous: ${fmtH(pGrand)}${hU}` : ''}</div></div>
+            <div className="s">{dd(rg.a)}, {rg.a.slice(0, 4)} – {dd(endShown)}, {endShown.slice(0, 4)}{st.cmp ? ` · previous: ${fmtH(pGrand)}${hU} (${dd(pr.a)}, ${pr.a.slice(0, 4)} – ${dd(pr.b)}, ${pr.b.slice(0, 4)})${partial ? ` · hours start ${dd(first)}, ${first.slice(0, 4)}, no % compared` : ''}` : ''}</div></div>
           <div className="panel kpi"><div className="k">People who logged time</div><div className="v">{nP}{delta(nP, pN, 'n')}</div>
             <div className="s">in the period{st.cmp ? ` · previous: ${pN}` : ''}</div></div>
           <div className="panel kpi"><div className="k">Average per person</div><div className="v">{fmtH(Math.round(avg))}{hU}{delta(avg, pAvg, 'pct')}</div>

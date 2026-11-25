@@ -1,9 +1,9 @@
 // The view's state, kept in the address (#period=…&people=…) so a copied link opens the same view.
-import { monthEnd, presets, type Data, type Gran, type Range } from './model';
+import { addMonths, MON, monthEnd, plusD, presets, type Data, type Gran, type Range, type Release } from './model';
 import type { Sort } from './ui';
 
 export type State = {
-  view: 'time' | 'hours';
+  view: 'time' | 'hours' | 'load';
   period: string;
   from: string;
   to: string;
@@ -19,6 +19,10 @@ export type State = {
   hcols: 'month' | 'week';
   format: 'dec' | 'hm';
   forecast: boolean; // Hours: forecast of the next 3 weeks (off by default, remembered in this browser)
+  lperiod: 'thismonth' | '4w' | 'months' | 'rel' | 'dates'; // Team load: its own period, within the 120 days it reads
+  lfrom: string;
+  lto: string;
+  release: string; // Team load: the release its categories sort by ('' = the release in progress)
 };
 
 const FC_KEY = 'tt-hours-forecast';
@@ -29,7 +33,7 @@ export function initialState(today: string): State {
   return {
     view: 'hours', period: 'months', from: today.slice(0, 8) + '01', to: today, ym: today.slice(0, 7), people: null, former: false,
     teamOnly: false, cmp: true, tgran: 'auto', group: 'person', sortT: { k: 'name', d: 1 }, sortH: { k: 'name', d: 1 }, hcols: 'week', format: 'dec',
-    forecast: storedForecast(),
+    forecast: storedForecast(), lperiod: '4w', lfrom: '', lto: '', release: '',
   };
 }
 
@@ -41,7 +45,11 @@ const sortOf = (v: string | null, def: Sort): Sort => {
 export function fromHash(hash: string, today: string): State {
   const s = initialState(today), h = new URLSearchParams(hash.replace(/^#/, ''));
   const g = (k: string) => h.get(k);
-  if (g('view') === 'time') s.view = 'time';
+  if (g('view') === 'load') s.view = 'load'; // 'time' (Time by phase) is hidden: its links open Hours
+  if (['thismonth', '4w', 'months', 'rel', 'dates'].includes(g('lperiod') || '')) s.lperiod = g('lperiod') as State['lperiod'];
+  if (g('lfrom')) s.lfrom = g('lfrom')!;
+  if (g('lto')) s.lto = g('lto')!;
+  if (g('release')) s.release = g('release')!;
   if (g('period')) s.period = g('period')!;
   if (g('from')) s.from = g('from')!;
   if (g('to')) s.to = g('to')!;
@@ -62,6 +70,11 @@ export function fromHash(hash: string, today: string): State {
 
 export function toHash(s: State) {
   const h = new URLSearchParams({ view: s.view, period: s.period });
+  if (s.view === 'load') {
+    h.set('lperiod', s.lperiod);
+    if (s.lperiod === 'dates') { h.set('lfrom', s.lfrom); h.set('lto', s.lto); }
+    if (s.release) h.set('release', s.release);
+  }
   if (s.period === 'custom') { h.set('from', s.from); h.set('to', s.to); }
   if (s.period === 'month') h.set('ym', s.ym);
   if (s.people) h.set('people', s.people.join(','));
@@ -87,4 +100,19 @@ export function rangeOf(s: State, d: Data, today: string): Range {
   if (s.period === 'custom') return { p: 'custom', a: s.from <= s.to ? s.from : s.to, b: s.from <= s.to ? s.to : s.from };
   const all = presets(d, today), p = all.find((x) => x.value === s.period) || all.find((x) => x.value === 'last3') || all[0];
   return { p: p.value, a: p.a, b: p.b };
+}
+
+// Team load's period: presets that fit the 120 days it reads (the Zoara executive report's), clamped to them.
+export function loadRange(s: State, d: Data, today: string, rel: Release | null) {
+  const min = d.snap.load ? d.snap.load.from : today, clamp = (x: string) => (x < min ? min : x > today ? today : x);
+  const ym = today.slice(0, 7), m3 = addMonths(ym, -2) + '-01', my = (x: string) => `${MON[+x.slice(5, 7) - 1]} ${x.slice(0, 4)}`;
+  const opts = [
+    { v: 'thismonth', l: 'This month', a: ym + '-01', b: today },
+    { v: '4w', l: 'Last 4 weeks', a: plusD(today, -27), b: today },
+    { v: 'months', l: `Last 3 months (${my(m3)} – ${my(today)})`, a: m3, b: today },
+    { v: 'rel', l: `Since ${rel ? 'the release' : 'the start'} started`, a: rel && rel.start ? rel.start : plusD(today, -27), b: today },
+    { v: 'dates', l: 'Dates…', a: s.lfrom || plusD(today, -27), b: s.lto || today },
+  ];
+  const o = opts.find((x) => x.v === s.lperiod) || opts[1], a = clamp(o.a), b = clamp(o.b < o.a ? o.a : o.b);
+  return { opts, v: o.v, a, b, min };
 }

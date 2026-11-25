@@ -173,7 +173,7 @@ th.sortable[aria-sort="ascending"] .si,th.sortable[aria-sort="descending"] .si{o
 .fckpi{border-style:dashed!important}.fckpi .v{color:var(--fg2);font-style:italic}
 .hdrill{margin-top:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
 .hdrill header{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}
-.hdrill header h3{margin:0;font-size:15px}.hdrill header .btn{margin-left:auto}
+.hdrill header{justify-content:space-between}.hdrill header h3{margin:0;font-size:15px}
 .hdrill .dscroll{max-height:380px;overflow:auto}
 .hdrill table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;font-variant-numeric:tabular-nums}
 .hdrill th{position:sticky;top:0;background:var(--panel);text-align:left;font-size:12px;color:var(--muted);padding:6px 10px;border-bottom:1px solid var(--line)}
@@ -200,3 +200,68 @@ th.sortable[aria-sort="ascending"] .si,th.sortable[aria-sort="descending"] .si{o
   .sheet thead{position:static}.sheet th,.sheet td{padding:2px 5px;font-size:10px}
   .sheet .av{display:none}.hchart svg{height:96px}
 }
+
+/* Team load: status colours (over red, full green, under blue, few hours amber) and where the hours went */
+.lrange{font-size:12px;color:var(--fg2);margin:12px 0 0}
+.lk .k{display:flex;align-items:center;gap:6px}
+.ldot,.lsw{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+.ldot.over,.lsw.over,.lchip.over,.lweeks i.over,.lbar i.over{background:var(--bad)}
+.ldot.full,.lsw.full,.lchip.full,.lweeks i.full,.lbar i.full{background:var(--ok)}
+.ldot.under,.lsw.under,.lchip.under,.lweeks i.under,.lbar i.under{background:var(--accent)}
+.ldot.none,.lsw.none,.lchip.none,.lweeks i.none,.lbar i.none{background:var(--warn)}
+.lsw.own,.lsplit i.own,.luse .ubar i.own{background:var(--accent)}
+.lsw.other,.lsplit i.other,.luse .ubar i.other{background:var(--p2)}
+.lsubh{font-size:13px;margin:14px 0 8px}.lsubh span{font-weight:400;color:var(--muted);font-size:12px}
+.luses{display:grid;gap:6px;margin-bottom:14px}
+.luse{display:grid;grid-template-columns:minmax(80px,140px) 1fr 44px minmax(120px,auto);align-items:center;gap:10px;font-size:12px}
+.luse .nm{font-weight:600}.luse .nm small{color:var(--muted);font-weight:400}
+.luse .ubar{height:12px;background:var(--soft);border-radius:6px;overflow:hidden;display:flex}.luse .ubar i{display:block;height:100%}
+.luse b{text-align:right}.luse .v{color:var(--muted)}
+.ltable td{vertical-align:middle}.ltable thead th{text-align:left}.ltable thead th.n{text-align:right}
+.lwho{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ltag{font-size:10px;font-weight:700;color:var(--muted);background:var(--soft);border-radius:999px;padding:2px 7px;text-transform:uppercase;letter-spacing:.03em}
+.lremind{font-size:11px;font-weight:700;color:var(--warn);background:var(--warn-bg);border-radius:999px;padding:2px 8px}
+.lstat{font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px}
+.lstat.over{color:var(--bad);background:var(--bad-bg)}.lstat.full{color:var(--ok);background:var(--ok-bg)}
+.lstat.under{color:var(--accent);background:var(--accent-soft)}.lstat.none{color:var(--warn);background:var(--warn-bg)}
+.lrecent{white-space:nowrap}
+.lchip{display:inline-block;min-width:40px;text-align:center;font-style:normal;font-size:11px;font-weight:700;color:var(--panel);border-radius:6px;padding:2px 4px;margin-right:4px}
+.lwkh{display:flex;gap:4px;font-weight:400}.lwkh span{min-width:44px}
+.lload{white-space:nowrap}
+.lbar{position:relative;display:inline-block;width:90px;height:10px;background:var(--soft);border-radius:5px;vertical-align:middle}
+.lbar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
+.lbar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--fg2);text-decoration:none}
+.lsplit{display:flex;width:120px;height:10px;background:var(--soft);border-radius:5px;overflow:hidden}.lsplit i{display:block;height:100%}
+.lweeks{display:inline-flex;gap:3px}.lweeks i{display:block;width:12px;height:12px;border-radius:3px}
+.ltable tr.ltot td{font-weight:800;background:var(--soft);border-bottom:2px solid var(--fg2)}
+.ltable tr.lgrp td{font-weight:700;color:var(--fg2);background:var(--panel);padding-top:14px}.ltable tr.lgrp small{font-weight:400;color:var(--muted)}
+.lkey{margin-top:10px}.lkey b{color:var(--fg2)}
+@media (max-width:760px){.luse{grid-template-columns:80px 1fr 40px}.luse .v{display:none}}
+
+/* Team load, as the Zoara executive report draws it: heading hint, drill tables, a person's tickets along the timeline */
+.card h2 .hint{font-size:13px;font-weight:400;color:var(--muted);margin-left:6px}
+.lhow{color:var(--accent);cursor:help;font-weight:600}
+.ldrill td.lsum{white-space:normal;min-width:240px}
+.hdrill header span{display:flex;gap:6px}
+.tlp header .per{font-weight:400;color:var(--muted);font-size:12px;margin-left:6px}
+.tlp-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0}.tlp-facts>div{background:var(--soft);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column}
+.tlp-facts .k,.tlp-facts .s{color:var(--muted);font-size:11.5px}.tlp-facts b{font-size:20px;font-variant-numeric:tabular-nums}
+@media (max-width:760px){.tlp-facts{grid-template-columns:1fr 1fr}}
+.tlp-cats{display:flex;gap:6px 12px;flex-wrap:wrap;margin:0 0 10px}.tlp .cat{display:inline-flex;align-items:center;gap:6px;border:1px solid transparent;background:none;color:var(--fg);padding:2px 8px;border-radius:999px;min-height:28px;font:inherit;font-size:12px;cursor:pointer}
+.tlp .cat[aria-pressed="false"]{opacity:.4}.tlp .cat i{width:10px;height:10px;border-radius:3px;display:inline-block}.tlp .cat:focus-visible,.tlp .tgh .nmcell:focus-visible{outline:2px solid var(--fg);outline-offset:1px}
+.tlp-tl{overflow-x:auto;border:1px solid var(--line);border-radius:10px;--name:300px}.tlp-in{min-width:max-content}
+.tlp .row{display:grid;grid-template-columns:var(--name) 1fr;align-items:center;border-top:1px solid var(--line)}.tlp .row.head{border-top:0}
+.tlp .nmcell{padding:4px 10px;min-width:0;position:sticky;left:0;background:var(--panel);z-index:2;border-right:1px solid var(--line)}
+.tlp .days{display:flex;position:relative}.tlp .d{flex:1 0 var(--day);position:relative}.tlp .d.we{flex:.42 0 var(--we);background:repeating-linear-gradient(45deg,transparent 0 3px,color-mix(in srgb,var(--fg) 6%,transparent) 3px 4px)}
+.tlp .d.wk{border-left:1px solid var(--line)}.tlp .d.hov{background:color-mix(in srgb,var(--fg) 7%,transparent)}.tlp .d.today::after{content:"";position:absolute;inset:0 auto 0 50%;border-left:2px solid var(--fg);opacity:.5}
+.tlp .wklab{height:20px;font-size:11px;color:var(--muted)}.tlp .wklab .wl{position:absolute;left:4px;top:2px;white-space:nowrap}
+.tlp .dl{height:18px;font-size:10.5px;color:var(--muted);text-align:center;line-height:18px}
+.tlp .strip .d{display:flex;flex-direction:column-reverse;align-items:center;justify-content:flex-start;padding:0 2px;height:100%}.tlp .strip .seg{width:100%;border-radius:2px;margin-top:1px;flex:none;display:block}
+.tlp .req{position:absolute;left:0;right:0;border-top:2px dashed var(--fg);opacity:.5;pointer-events:none}
+.tlp .strip .nmcell small{display:block;color:var(--muted);font-size:11.5px}
+.tlp .tgh{display:grid;grid-template-columns:var(--name) 1fr;border-top:1px solid var(--line);background:var(--soft);align-items:stretch}
+.tlp .tgh .nmcell{display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;min-height:30px;background:var(--soft);white-space:nowrap}
+.tlp .tgh i{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}.tlp .tgh small{color:var(--muted);font-weight:400}
+.tlp .t .nmcell{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;min-height:30px}.tlp .t .tk{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tlp .t .tk a{font-weight:600}.tlp .t .tk span{color:var(--muted)}
+.tlp .t .hrs{font-variant-numeric:tabular-nums;font-weight:600}.tlp .t .days{height:30px}.tlp .t .d{display:flex;align-items:flex-end;justify-content:center;padding-bottom:3px;height:100%}
+.tlp .cell{display:block;width:calc(100% - 6px);border-radius:3px;min-height:3px}.tlp .more{padding:6px 10px;border-top:1px solid var(--line)}

@@ -13,6 +13,14 @@ export type Snapshot = {
   sprints: [string, string, string, string][];
   issues: Record<string, [string, number, string]>;
   logs: [string, number, string, number, string][];
+  // worklogs on tickets with these resolutions (Won't Do, Duplicate, ...) are left out by the sync (absent before it did)
+  excluded?: { resolutions: string[]; worklogs: number; minutes: number };
+  // Team load: the team's worklogs in every project and Tempo's required minutes a day, the last 120 days
+  load?: {
+    from: string; to: string; logs: [string, number, string, number][]; req: [string, number, number][]; sched: number[];
+    // ticket -> [summary, epic, Fix Versions, epic's release, is an epic]; versions: [name, start, release date, released]
+    tickets?: Record<string, [string, string, string[], string, 0 | 1]>; versions?: [string, string, string, 0 | 1][]; overhead?: string[];
+  };
 };
 
 export type Person = { i: number; name: string; former: boolean; color: string };
@@ -164,3 +172,99 @@ const quantile = (v: number[], p: number) => {
 export const forecastRange = (weekly: number[]) => ({
   lo: Math.round(quantile(weekly, 0.2) / 60), mid: Math.round(quantile(weekly, 0.5) / 60), hi: Math.round(quantile(weekly, 0.8) / 60),
 });
+
+// ---- Team load: each person's hours in every project against the hours Tempo requires of them ----
+// Ported from the Zoara executive report (shared/metrics.js loadModel and loadCategoryFn), in minutes. Load = logged ÷
+// required over the period: over capacity above OVER %, full from FULL %, few hours below NONE %, under in between.
+// Required: the person's Tempo schedule (working days, holidays); with no schedule, 8 h a weekday. A former member with
+// no hours is left out. Where the hours went: r the release's tickets (Fix Version), n not in a release yet (no Fix
+// Version, in the release through its epic), h overhead epics, z other work of the project, x other projects.
+export const LOAD = { over: 105, full: 90, none: 25, weeks: 2, perDay: 480 };
+export type LoadCls = 'over' | 'full' | 'under' | 'none';
+export type Cat = 'r' | 'n' | 'h' | 'z' | 'x';
+export const CATS: [Cat, string, string][] = [['r', 'This release', '#4b7bf0'], ['n', 'Not in a release yet', '#bb8b0b'], ['h', 'Overhead', '#ec6e21'], ['z', 'Other work', '#23a393'], ['x', 'Other projects', '#8b6cf0']];
+export type Split = Record<Cat, number>;
+export type LoadWeek = { a: string; b: string; required: number; logged: number; pct: number; cls: LoadCls; whole: boolean };
+export type LoadRow = {
+  p: Person; required: number; logged: number; pct: number; cls: LoadCls; split: Split; projects: Record<string, number>;
+  weeks: LoadWeek[]; recent: LoadWeek[]; remind: boolean; away: boolean; weekend: number; schedule: boolean;
+};
+export type LoadEntry = { date: string; p: number; key: string; proj: string; min: number; summary: string; c: Cat };
+export type Release = { name: string; start: string; date: string; released: boolean };
+export const loadCls = (v: number): LoadCls => (v < LOAD.none / 100 ? 'none' : v > LOAD.over / 100 ? 'over' : v >= LOAD.full / 100 ? 'full' : 'under');
+const zero = (): Split => ({ r: 0, n: 0, h: 0, z: 0, x: 0 });
+
+export const releases = (d: Data): Release[] => (d.snap.load?.versions || []).map(([name, start, date, released]) => ({ name, start, date, released: !!released }))
+  .sort((a, b) => (a.date || '9999') < (b.date || '9999') ? -1 : (a.date || '9999') > (b.date || '9999') ? 1 : a.name.localeCompare(b.name));
+// the release in progress: the unreleased one that started most recently, else the next unreleased one, else the last
+export function currentRelease(d: Data, today: string) {
+  const rs = releases(d), open = rs.filter((r) => !r.released);
+  return open.filter((r) => r.start && r.start <= today).sort((a, b) => (a.start < b.start ? 1 : -1))[0] || open[0] || rs[rs.length - 1] || null;
+}
+
+// where one worklog's hours went
+export function categoryOf(d: Data, release: string) {
+  const main = d.snap.projects[0], T = d.snap.load?.tickets || {}, ovh = new Set(d.snap.load?.overhead || []);
+  return (key: string, proj: string): Cat => {
+    if (proj !== main) return 'x';
+    const t = T[key];
+    if (!t || t[4]) return ovh.has(key) ? 'h' : 'z'; // logged on the epic itself
+    if (ovh.has(t[1])) return 'h';
+    if (t[2].includes(release)) return 'r';
+    if (!t[2].length && t[3] === release) return 'n';
+    return 'z';
+  };
+}
+
+export function loadEntries(d: Data, release: string): LoadEntry[] {
+  const cat = categoryOf(d, release), T = d.snap.load?.tickets || {};
+  return (d.snap.load?.logs || []).map(([date, p, key, min]) => {
+    const proj = key.startsWith('#') ? '?' : key.split('-')[0];
+    return { date, p, key, min, proj, summary: (T[key] || [d.snap.issues[key]?.[0] || ''])[0], c: cat(key, proj) };
+  });
+}
+
+export function loadModel(d: Data, a: string, b: string, release: string) {
+  const L = d.snap.load!, sched = new Set(L.sched);
+  const days: string[] = [];
+  for (let x = a; x <= b; x = plusD(x, 1)) days.push(x);
+  const req = new Map<string, number>(), log = new Map<string, number>(), who = new Set<number>();
+  const add = (m: Map<string, number>, k: string, v: number) => m.set(k, (m.get(k) || 0) + v);
+  L.req.forEach(([date, p, min]) => { if (date >= a && date <= b) { add(req, p + '|' + date, min); who.add(p); } });
+  const entries = loadEntries(d, release).filter((e) => e.date >= a && e.date <= b);
+  entries.forEach((e) => { add(log, e.p + '|' + e.date, e.min); who.add(e.p); });
+  const weekday = (x: string) => DD(x).getUTCDay() % 6 !== 0;
+  const weeks: { a: string; b: string; days: string[] }[] = [];
+  days.forEach((x) => { if (!weeks.length || DD(x).getUTCDay() === 1) weeks.push({ a: x, b: x, days: [] }); const w = weeks[weeks.length - 1]; w.b = x; w.days.push(x); });
+  const rows: LoadRow[] = [...who].map((pi) => d.people[pi]).filter((p) => p && !(p.former && !days.some((x) => log.get(p.i + '|' + x)))).map((p) => {
+    const reqOf = (x: string) => (sched.has(p.i) ? req.get(p.i + '|' + x) || 0 : weekday(x) ? LOAD.perDay : 0), logOf = (x: string) => log.get(p.i + '|' + x) || 0;
+    const required = days.reduce((t, x) => t + reqOf(x), 0), logged = days.reduce((t, x) => t + logOf(x), 0);
+    const weekend = days.reduce((t, x) => t + (reqOf(x) ? 0 : logOf(x)), 0);
+    const projects: Record<string, number> = {}, split = zero();
+    entries.filter((e) => e.p === p.i).forEach((e) => { projects[e.proj] = (projects[e.proj] || 0) + e.min; split[e.c] += e.min; });
+    const wk = weeks.map((w) => {
+      const rq = w.days.reduce((t, x) => t + reqOf(x), 0), lg = w.days.reduce((t, x) => t + logOf(x), 0), v = rq ? lg / rq : lg ? 2 : 0;
+      return { a: w.a, b: w.b, required: rq, logged: lg, pct: v, cls: loadCls(v), whole: w.days.length === 7 };
+    });
+    // now: the last whole weeks with hours required (an open week would read as free time; a week with none is leave)
+    const recent = wk.filter((w) => w.whole && w.required > 0).slice(-LOAD.weeks);
+    const pct = required ? logged / required : 0;
+    return {
+      p, required, logged, pct, cls: loadCls(pct), split, projects, weeks: wk, recent, weekend, schedule: sched.has(p.i),
+      remind: recent.length > 0 && recent.every((w) => w.cls === 'none'), away: logged > 0 && split.x / logged > 0.5,
+    };
+  });
+  const act = rows.filter((r) => r.required > 0), count = (c: LoadCls) => act.filter((r) => r.cls === c).length;
+  const required = act.reduce((t, r) => t + r.required, 0), logged = rows.reduce((t, r) => t + r.logged, 0), split = zero();
+  rows.forEach((r) => (Object.keys(split) as Cat[]).forEach((k) => { split[k] += r.split[k]; }));
+  const main = d.snap.projects[0], pj = new Map<string, { project: string; minutes: number; people: number; own: boolean }>();
+  rows.forEach((r) => Object.keys(r.projects).forEach((k) => {
+    const e = pj.get(k) || { project: k, minutes: 0, people: 0, own: k === main };
+    e.minutes += r.projects[k]; e.people += 1; pj.set(k, e);
+  }));
+  const projects = [...pj.values()].sort((x, y) => y.minutes - x.minutes || x.project.localeCompare(y.project));
+  return {
+    rows, entries, days, req: (pi: number, x: string) => (sched.has(pi) ? req.get(pi + '|' + x) || 0 : weekday(x) ? LOAD.perDay : 0),
+    team: { people: act.length, required, logged, pct: required ? logged / required : 0, split, over: count('over'), full: count('full'), under: count('under'), none: count('none'), projects },
+  };
+}
