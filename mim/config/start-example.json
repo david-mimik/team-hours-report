@@ -4,7 +4,7 @@
   "env": {
     "MCM.BASE_API_PATH": "/team-hours-report/v1",
     "MCM.API_ALIAS": "true",
-    "MCM.MAX_EXECUTION_TIME_SEC": "300",
+    "MCM.MAX_EXECUTION_TIME_SEC": "600",
     "INFERENCE_BASE_URI": "/mimik-airouter/openai/v1/chat/completions",
     "INFERENCE_API_KEY": "1234",
     "INFERENCE_MODEL": "Qwen3.5-4B-Q8_0",

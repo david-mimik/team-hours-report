@@ -1,7 +1,7 @@
 // Team Time page: how the team spends its time across the SDLC (hours from Tempo, ticket details from Jira, read-only).
 // Data comes from the mim (GET team-time/data); "Sync" asks the mim to re-read Tempo and Jira (POST team-time/sync).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { dd, load, presets, todayIso, type Data } from './model';
+import { dd, fmt, load, presets, projectList, selectedProjects, todayIso, withProjects, type Data } from './model';
 import { fromHash, rangeOf, toHash, type State } from './state';
 import { Hours } from './Hours';
 import { exported } from './export';
@@ -77,6 +77,66 @@ function PeoplePicker({ data, st, set }: { data: Data; st: State; set: (p: Parti
   );
 }
 
+// Projects: an Excel-style filter. Search, (Select all), one box per project with its colour and its hours in the last
+// 90 days (the busiest first, the team's own on top); projects with no hours in those days sit under "Show inactive".
+function ProjectsPicker({ data, today, st, set }: { data: Data; today: string; st: State; set: (p: Partial<State>) => void }) {
+  const list = useMemo(() => projectList(data, today), [data, today]);
+  const sel = selectedProjects(st.projects, data);
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const [inactive, setInactive] = useState(false);
+  const [draft, setDraft] = useState<Set<string>>(new Set());
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, []);
+  const chosen = list.filter((p) => sel.has(p.key));
+  const shown = list.filter((p) => (inactive || p.active || draft.has(p.key)) && `${p.key} ${p.name}`.toLowerCase().includes(q.toLowerCase()));
+  const toggleOpen = () => { setDraft(new Set(sel)); setInactive(chosen.some((p) => !p.active)); setOpen(!open); };
+  const apply = () => {
+    if (!draft.size) return;
+    const team = data.snap.projects;
+    set({ projects: draft.size === team.length && team.every((k) => draft.has(k)) ? null : list.filter((p) => draft.has(p.key)).map((p) => p.key), people: null });
+    setOpen(false);
+  };
+  const flip = (k: string) => { const d = new Set(draft); d.has(k) ? d.delete(k) : d.add(k); setDraft(d); };
+  const allShown = shown.length > 0 && shown.every((p) => draft.has(p.key));
+  const label = chosen.length === list.length ? `All (${list.length})` : chosen.length <= 3 ? chosen.map((p) => p.key).join(', ') : `${chosen.length} projects`;
+  return (
+    <div className="grp ppl pjp" ref={ref}>
+      <span className="lbl">Projects</span>
+      <button className="btn" aria-expanded={open} onClick={toggleOpen} title={chosen.map((p) => `${p.key} · ${p.name}`).join('\n')}>
+        <span className="pjdots">{chosen.slice(0, 5).map((p) => <i key={p.key} style={{ background: p.color }} />)}</span><span>{label}</span><span>▾</span>
+      </button>
+      {open && (
+        <div className="drop pjdrop" role="dialog" aria-label="Choose projects">
+          <input type="search" placeholder="Search projects" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+          <label><input type="checkbox" checked={allShown} onChange={(e) => { const d = new Set(draft); shown.forEach((p) => (e.target.checked ? d.add(p.key) : d.delete(p.key))); setDraft(d); }} /> <b>(Select all)</b><span className="pjh">last 90 days</span></label>
+          <div className="list">
+            {shown.map((p) => (
+              <label key={p.key} className={p.active ? '' : 'idle'}>
+                <input type="checkbox" checked={draft.has(p.key)} onChange={() => flip(p.key)} />
+                <i className="pjsw" style={{ background: p.color }} /><b>{p.key}</b><span className="pjn">{p.name}</span>
+                {p.team && <span className="tag">Team</span>}
+                <span className="pjh">{p.recent ? fmt(p.recent) : '—'}</span>
+              </label>
+            ))}
+            {!shown.length && <div className="pjnone">No project matches.</div>}
+          </div>
+          {list.some((p) => !p.active) && <button className="linkbtn pjmore" onClick={() => setInactive(!inactive)}>{inactive ? '▾ Hide inactive' : `▸ Show inactive (${list.filter((p) => !p.active).length})`}</button>}
+          <div className="row">
+            <button className="btn" onClick={() => setDraft(new Set())}>Clear</button>
+            <button className="btn" onClick={() => setDraft(new Set(data.snap.projects))} title="The team's projects">Team</button>
+            <button className="btn primary" onClick={apply} disabled={!draft.size}>OK</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function TeamTime() {
   // an exported copy keeps the day it was made, so its periods ("This month", "Last 3 months") stay what was exported
   const today = useMemo(() => (exported ? exported.today : todayIso()), []);
@@ -99,7 +159,7 @@ export function TeamTime() {
       <div>
         <h1>Team Time</h1>
         <div className="sub">How the team spends its time across the software development lifecycle · hours from Tempo, ticket details from Jira (read-only)</div>
-        {state.status === 'ready' && <div className="asof">Data from Tempo and Jira ({state.data.snap.projects.join(', ')}), synced {new Date(state.data.snap.asOf).toLocaleString()} · read-only</div>}
+        {state.status === 'ready' && <div className="asof">Data from Tempo and Jira (every project: {Object.keys(state.data.snap.names || {}).length || state.data.snap.projects.length}), synced {new Date(state.data.snap.asOf).toLocaleString()} · read-only</div>}
         {exported && <div className="asof"><b>Offline copy</b> exported {new Date(exported.exportedAt).toLocaleString()}: it does not update; filters and details work as in the report.</div>}
       </div>
       <div className="grp noprint">
@@ -138,6 +198,10 @@ export function TeamTime() {
   // the same rule as Hours: the people selected, and former members when they logged time (views filter by time), so
   // the totals of both views agree to the minute
   const people = data.people.filter((p) => !st.people || st.people.includes(p.name));
+  // the Projects filter: Hours (and the People list) read only the selected projects' worklogs; Team load reads every
+  // project of the people on them
+  const sel = selectedProjects(st.projects, data);
+  const hdata = withProjects(data, sel);
 
   return (
     <div className="wrap">
@@ -161,7 +225,8 @@ export function TeamTime() {
             </>
           )}
         </div>}
-        <PeoplePicker data={data} st={st} set={set} />
+        <ProjectsPicker data={data} today={today} st={st} set={set} />
+        <PeoplePicker data={{ ...data, people: data.people.filter((p) => hdata.logs.some((l) => l.p === p.i)) }} st={st} set={set} />
         {st.view !== 'load' && <>
         <div className="grp"><label className="lbl" {...tip('Compare to previous period', 'Every view shows each figure next to the same number of days just before the period.')}><input type="checkbox" checked={st.cmp} onChange={(e) => set({ cmp: e.target.checked })} /> Compare to previous period</label></div>
         <div className="grp"><label className="lbl"><input type="checkbox" checked={st.former} onChange={(e) => set({ former: e.target.checked })} /> Show former members</label></div>
@@ -187,7 +252,7 @@ export function TeamTime() {
         ? <TeamLoad data={data} today={today} st={st} set={set} />
         : st.view === 'time'
         ? <TimeByPhase data={data} rg={rg} today={today} people={people} st={st} set={set} />
-        : <Hours data={data} rg={rg} today={today} st={st} set={set} />}
+        : <Hours data={hdata} plist={projectList(data, today)} rg={rg} today={today} st={st} set={set} />}
 
       <Tooltip /><div className="toast" id="toast" role="status" />
     </div>

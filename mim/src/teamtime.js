@@ -1,26 +1,29 @@
 // Team Time report data: Tempo worklogs + Jira ticket details, synced into the mim's storage and served to the page.
-//   sync()   reads Tempo and Jira (a few hundred requests' worth of rows) and stores one compact snapshot
+//   sync()   reads Tempo and Jira and stores one compact snapshot
 //   raw()    the stored snapshot as a JSON string (GET /team-time/data), or null before the first sync
 //   tools    getTeamTime: totals by phase and person for a date range, for the chat agent
 //
-// Env: TEAM_PROJECTS (Jira project keys, default ZR; the first one's board gives the sprints),
-//      TEAM_EXTRA_WORKLOGS ("BES:Name One|Name Two;OTHER:Name": other projects' worklogs, only by these people),
+// Every project: the sync reads every worklog in Tempo (all projects), so the page can show one project, several or
+// all of them (its Projects filter). The team's own projects are the filter's default.
+//
+// Env: TEAM_PROJECTS (Jira project keys, default ZR: the Projects filter's default; the first one's board gives the
+//      sprints and its releases Team load's categories),
 //      TEAM_HISTORY_MONTHS (default 24, so a 12-month period still has a previous period to compare with),
 //      TEAM_EXCLUDE_RESOLUTION (resolutions whose tickets' worklogs are left out, separated by commas; unset: Won't Do,
-//      Duplicate, Declined, Cannot Reproduce, Known Error, Hardware failure, Software failure; "none": none left out).
+//      Duplicate, Declined, Cannot Reproduce, Known Error, Hardware failure, Software failure; "none": none left out),
+//      TEAM_OVERHEAD_EPICS (the first project's epics whose hours are overhead, in Team load).
 //
-// Snapshot (v1): { v, asOf, from, to, jiraBase, phases, people: [[name, active]], sprints: [[name, start, end, state]],
-//   issues: { KEY: [summary, phase, how] }, logs: [[date, person, KEY, minutes, description]],
-//   excluded: { resolutions, worklogs, minutes },
-//   load: { from, to, logs: [[date, person, KEY, minutes]], req: [[date, person, minutes]], sched: [person],
+// Snapshot (v1): { v, asOf, from, to, jiraBase, projects, names: { KEY: project name }, phases,
+//   people: [[name, active]], sprints: [[name, start, end, state]], issues: { KEY: [summary, phase, how] },
+//   logs: [[date, person, KEY, minutes, description]], excluded: { resolutions, worklogs, minutes },
+//   load: { from, to, req: [[date, person, minutes]], sched: [person],
 //           tickets: { KEY: [summary, epic, fixVersions, epicRelease, isEpic] }, versions: [[name, start, date, released]],
 //           overhead: [epic KEY] } }
-// load (Team load): the last LOAD_DAYS days of every worklog the team logged in ANY project, and the hours Tempo requires
-// of each of them per day (their schedule); sched lists the people Tempo has a schedule for. The team: everyone with a
-// worklog in logs over those days. The same resolutions are left out there too. For the first project's tickets, tickets
-// gives what Team load sorts the hours by (the Zoara executive report's rule): the ticket's Fix Versions, its epic (its
-// parent when that is an epic; for a sub-task, its parent's), and the epic's release (the epic's own Fix Version, else the
-// newest release among its tickets' Fix Versions). TEAM_OVERHEAD_EPICS lists the epics whose hours are overhead.
+// load (Team load): the hours Tempo requires of each person per day over the last LOAD_DAYS days (their schedule), for
+// everyone who logged time in those days; sched lists the people Tempo has a schedule for. Their worklogs are in logs.
+// For the first project's tickets, tickets gives what Team load sorts the hours by (the Zoara executive report's rule):
+// the ticket's Fix Versions, its epic (its parent when that is an epic; for a sub-task, its parent's), and the epic's
+// release (the epic's own Fix Version, else the newest release among its tickets' Fix Versions).
 const atlassian = require('./atlassian');
 const phases = require('./phases');
 
@@ -32,7 +35,7 @@ const EXCLUDED = ["Won't Do", 'Duplicate', 'Declined', 'Cannot Reproduce', 'Know
 const excludedOf = (v) => (!String(v || '').trim() ? EXCLUDED : /^none$/i.test(String(v).trim()) ? [] : String(v).split(',').map((x) => x.trim()).filter(Boolean));
 const isExcluded = (list, x) => !!(x && x.fields && x.fields.resolution && list.indexOf(x.fields.resolution.name) >= 0);
 
-const uniq = (list) => list.filter((x, i, a) => a.indexOf(x) === i);
+const uniq = (list) => [...new Set(list)];
 const iso = (d) => d.toISOString().slice(0, 10);
 
 // Large values are kept in 256 KB items: KEY:0, KEY:1, ... and KEY:n with the count.
@@ -58,53 +61,37 @@ function getBig(key) {
   return s;
 }
 
-// "BES:Name One|Name Two;OTHER:Name" -> [{ project: 'BES', people: ['Name One', 'Name Two'] }, ...]
-function extraOf(v) {
-  return String(v || '').split(';').map((x) => x.split(':'))
-    .filter((x) => x[0] && x[0].trim() && x[1])
-    .map((x) => ({ project: x[0].trim(), people: x[1].split('|').map((n) => n.trim()).filter(Boolean) }));
-}
-
 async function sync() {
+  const t0 = Date.now();
   const s = atlassian.settings();
   const env = global.context.env;
   const projects = String(env.TEAM_PROJECTS || 'ZR').split(',').map((x) => x.trim()).filter(Boolean);
-  const extra = extraOf(env.TEAM_EXTRA_WORKLOGS);
   const months = Number(env.TEAM_HISTORY_MONTHS) || 24;
   const exclude = excludedOf(env.TEAM_EXCLUDE_RESOLUTION);
   const now = new Date();
   const to = iso(now);
   const from = iso(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - months, 1)));
+  const loadFrom = iso(new Date(now.getTime() - (LOAD_DAYS - 1) * 864e5));
+  const time = {};
+  const lap = (k) => { time[k] = Math.round((Date.now() - t0) / 1000); };
 
-  // 1. worklogs: every one in the team's projects, and the listed people's in the extra projects
-  let logs = [];
-  const sources = projects.map((p) => ({ project: p, people: null })).concat(extra);
-  for (let i = 0; i < sources.length; i++) {
-    const p = await atlassian.project(s, sources[i].project);
-    (await atlassian.worklogs(s, p.id, from, to)).forEach((w) => { w.only = sources[i].people; logs.push(w); });
-  }
-  const seen = {};
-  logs = logs.filter((w) => (seen[w.tempoWorklogId] ? false : (seen[w.tempoWorklogId] = true)));
+  // 1. every worklog in Tempo, every project, and who logged them (former members are inactive Jira users)
+  let logs = await atlassian.allWorklogs(s, from, to);
+  lap('tempo');
+  const who = await atlassian.users(s, uniq(logs.map((w) => w.author && w.author.accountId).filter(Boolean)));
+  lap('users');
 
-  // 2. who logged them (former members are inactive Jira users)
-  const accounts = uniq(logs.map((w) => w.author && w.author.accountId).filter(Boolean));
-  const who = await atlassian.users(s, accounts);
-  logs = logs.filter((w) => {
-    const u = who[w.author && w.author.accountId];
-    return !w.only || (u && w.only.indexOf(u.name) >= 0);
-  });
-
-  // 3. the tickets and their phase; a ticket with no rule of its own takes its parent's
-  const fields = ['summary', 'components', 'issuetype', 'labels', 'parent', 'resolution'];
+  // 2. the tickets and their phase; a ticket with no rule of its own takes its parent's
+  const fields = ['summary', 'components', 'issuetype', 'labels', 'parent', 'resolution', 'fixVersions'];
   const issues = await atlassian.issuesById(s, uniq(logs.map((w) => String(w.issue && w.issue.id)).filter(Boolean)), fields);
   const byKey = {};
   const byId = {};
   issues.forEach((x) => { byKey[x.key] = x; byId[String(x.id)] = x; });
   const missingParents = uniq(issues.map((x) => x.fields.parent && x.fields.parent.key).filter((k) => k && !byKey[k]));
-  for (let i = 0; i < missingParents.length; i += 100) {
-    const batch = await atlassian.searchAll(s, `key in (${missingParents.slice(i, i + 100).join(',')})`, fields);
-    batch.forEach((x) => { byKey[x.key] = x; });
-  }
+  const groups = [];
+  for (let i = 0; i < missingParents.length; i += 100) groups.push(missingParents.slice(i, i + 100));
+  (await atlassian.pool(groups, 4, (g) => atlassian.searchAll(s, `key in (${g.join(',')})`, fields))).forEach((b) => b.forEach((x) => { byKey[x.key] = x; }));
+  lap('jira');
   const phaseOf = (x) => {
     const own = phases.ownRule(x.fields);
     if (own) return own;
@@ -127,7 +114,7 @@ async function sync() {
     out[x.key] = [x.fields.summary || '', ph[0], ph[1]];
   });
 
-  // 4. compact rows
+  // 3. compact rows
   const people = [];
   const personIx = {};
   const rows = logs.map((w) => {
@@ -139,74 +126,58 @@ async function sync() {
     const it = byId[String(w.issue && w.issue.id)];
     const key = it ? it.key : `#${w.issue && w.issue.id}`;
     if (!it) out[key] = ['(ticket not visible in Jira)', phases.UNCLASSIFIED, ''];
-    return [w.startDate, personIx[id], key, Math.round((w.timeSpentSeconds || 0) / 60), String(w.description || '').slice(0, 200)];
+    return [w.startDate, personIx[id], key, Math.round((w.timeSpentSeconds || 0) / 60), String(w.description || '').slice(0, 160)];
   }).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]));
 
+  // 4. project names, sprints, and Team load: schedules, releases
+  const allNames = await atlassian.projectNames(s).catch(() => ({}));
+  const names = {};
+  uniq(rows.map((r) => r[2].split('-')[0]).filter((k) => k[0] !== '#')).forEach((k) => { names[k] = allNames[k] || k; });
   const sprints = (await atlassian.sprints(s, projects[0])).map((x) => [x.name, x.start, x.end, x.state]);
   const overhead = String(env.TEAM_OVERHEAD_EPICS || '').split(',').map((x) => x.trim()).filter(Boolean);
-  const load = await teamLoad(s, logs, personIx, exclude, iso(new Date(now.getTime() - (LOAD_DAYS - 1) * 864e5)), to, projects[0], overhead);
+  const loggers = uniq(logs.filter((w) => w.startDate >= loadFrom && w.author && w.author.accountId).map((w) => w.author.accountId));
+  const load = await teamLoad(s, loggers, personIx, loadFrom, to);
+  lap('schedules');
+  const rel = await releaseInfo(s, issues.filter((x) => !isExcluded(exclude, x)), projects[0], exclude);
+  Object.assign(load, rel, { overhead });
+  lap('releases');
   const snapshot = {
-    v: 1, asOf: new Date().toISOString(), from, to, jiraBase: s.jiraBase, projects: projects.concat(extra.map((x) => x.project)),
+    v: 1, asOf: new Date().toISOString(), from, to, jiraBase: s.jiraBase, projects, names,
     phases: phases.PHASES, people, sprints, issues: out, logs: rows, excluded, load,
   };
   const text = JSON.stringify(snapshot);
   putBig(KEY, text);
+  lap('stored');
 
-  // what a reviewer of the phase mapping needs: components that decided nothing, and bugs filed under a component
-  const minutesBy = {};
-  const unmapped = {};
-  let bugsByComponent = 0;
-  rows.forEach((r) => {
-    const x = byKey[r[2]];
-    minutesBy[r[2]] = (minutesBy[r[2]] || 0) + r[3];
-    if (!x) return;
-    if (out[r[2]][1] === phases.UNCLASSIFIED) phases.unmappedComponents(x.fields).forEach((c) => { unmapped[c] = (unmapped[c] || 0) + r[3]; });
-    if (x.fields.issuetype && x.fields.issuetype.name === 'Bug' && out[r[2]][1] !== 4) bugsByComponent += r[3];
-  });
   const total = rows.reduce((a, r) => a + r[3], 0);
-  const unclassified = rows.filter((r) => out[r[2]][1] === phases.UNCLASSIFIED).reduce((a, r) => a + r[3], 0);
+  const byProject = {};
+  rows.forEach((r) => { const k = r[2].split('-')[0]; byProject[k] = (byProject[k] || 0) + r[3]; });
   return {
     asOf: snapshot.asOf, from, to, worklogs: rows.length, tickets: Object.keys(out).length, people: people.length,
-    sprints: sprints.length, bytes: text.length, hours: Math.round(total / 6) / 10, unclassifiedHours: Math.round(unclassified / 6) / 10,
-    unmappedComponentHours: Object.keys(unmapped).map((c) => ({ component: c, hours: Math.round(unmapped[c] / 6) / 10 })),
-    bugHoursFiledByComponent: Math.round(bugsByComponent / 6) / 10,
+    projects: Object.keys(byProject).length, sprints: sprints.length, bytes: text.length, hours: Math.round(total / 6) / 10,
+    hoursByProject: Object.keys(byProject).sort((a, b) => byProject[b] - byProject[a]).map((k) => ({ project: k, hours: Math.round(byProject[k] / 6) / 10 })),
     excludedWorklogs: excluded.worklogs, excludedHours: Math.round(excluded.minutes / 6) / 10,
-    loadPeople: load.people, loadWorklogs: load.logs.length, loadNoSchedule: load.people - load.sched.length,
+    loadPeople: loggers.length, loadNoSchedule: loggers.length - load.sched.length, seconds: time,
   };
 }
 
-// Team load: every worklog of the team in any project over [from, to], and the hours Tempo requires of each of them.
-// teamLogs: the team's worklogs already kept (their authors in the window are the team); personIx: accountId -> person.
-async function teamLoad(s, teamLogs, personIx, exclude, from, to, main, overhead) {
-  const team = uniq(teamLogs.filter((w) => w.startDate >= from && w.author && w.author.accountId).map((w) => w.author.accountId));
-  let logs = [];
+// Team load: the hours Tempo requires of each person who logged time over [from, to] (4 schedules read at a time).
+async function teamLoad(s, accounts, personIx, from, to) {
   const req = [];
   const sched = [];
-  for (let i = 0; i < team.length; i++) {
-    const id = team[i];
-    (await atlassian.userWorklogs(s, id, from, to)).forEach((w) => { w.who = id; logs.push(w); });
-    // a person with no schedule in Tempo gets 8 h a weekday on the page; a refused read counts as no schedule
-    const days = await atlassian.schedule(s, id, from, to).catch(() => null);
-    if (days && days.length) {
-      sched.push(personIx[id]);
-      days.forEach((d) => req.push([d.date, personIx[id], Math.round((d.requiredSeconds || 0) / 60)]));
-    }
-  }
-  const issues = await atlassian.issuesById(s, uniq(logs.map((w) => String(w.issue && w.issue.id)).filter(Boolean)),
-    ['resolution', 'summary', 'parent', 'fixVersions', 'issuetype']);
-  const byId = {};
-  issues.forEach((x) => { byId[String(x.id)] = x; });
-  const { tickets, versions } = await releaseInfo(s, issues.filter((x) => !isExcluded(exclude, x)), main, exclude);
-  const rows = logs.filter((w) => !isExcluded(exclude, byId[String(w.issue && w.issue.id)])).map((w) => {
-    const it = byId[String(w.issue && w.issue.id)];
-    return [w.startDate, personIx[w.who], it ? it.key : `#${w.issue && w.issue.id}`, Math.round((w.timeSpentSeconds || 0) / 60)];
-  }).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]));
-  return { from, to, people: team.length, logs: rows, req, sched, tickets, versions, overhead };
+  // a person with no schedule in Tempo gets 8 h a weekday on the page; a refused read counts as no schedule
+  const days = await atlassian.pool(accounts, 4, (id) => atlassian.schedule(s, id, from, to).catch(() => null));
+  accounts.forEach((id, i) => {
+    if (!days[i] || !days[i].length) return;
+    sched.push(personIx[id]);
+    days[i].forEach((d) => req.push([d.date, personIx[id], Math.round((d.requiredSeconds || 0) / 60)]));
+  });
+  return { from, to, req, sched };
 }
 
 const isEpic = (t) => !!t && (t.hierarchyLevel === 1 || t.name === 'Epic');
 
-// For Team load's categories: every ticket's summary, and for the main project's: its epic, Fix Versions and the epic's
+// For Team load's categories: the main project's tickets: their epic, Fix Versions and the epic's
 // release. Versions: the main project's, not archived. (Ported from the Zoara executive report, shared/sources.js epicsFor.)
 async function releaseInfo(s, issues, main, exclude) {
   const vs = await atlassian.jira(s, 'Jira versions', `/rest/api/3/project/${encodeURIComponent(main)}/versions`);
@@ -249,12 +220,12 @@ async function releaseInfo(s, issues, main, exclude) {
         if (order[v.name] !== undefined && (!rel[pk] || order[v.name] > order[rel[pk]])) rel[pk] = v.name;
       }));
   }
+  // only the first project's tickets (the summary is in the snapshot's issues)
   const tickets = {};
-  issues.forEach((x) => {
+  own.forEach((x) => {
     const f = x.fields;
     const ep = epicOf[x.key];
-    tickets[x.key] = ep === undefined ? [f.summary || '', '', [], '', 0]
-      : [f.summary || '', ep, (f.fixVersions || []).map((v) => v.name), (ep && rel[ep]) || '', isEpic(f.issuetype) ? 1 : 0];
+    tickets[x.key] = ['', ep, (f.fixVersions || []).map((v) => v.name), (ep && rel[ep]) || '', isEpic(f.issuetype) ? 1 : 0];
   });
   return { tickets, versions };
 }
@@ -278,6 +249,7 @@ const tools = [{
         from: { type: 'string', description: 'First day, YYYY-MM-DD' },
         to: { type: 'string', description: 'Last day, YYYY-MM-DD' },
         groupBy: { type: 'string', enum: ['day', 'week', 'month', 'sprint', 'person'], description: 'Optional: rows per day, ISO week, month, sprint or person' },
+        projects: { type: 'string', description: 'Optional: Jira project keys separated by commas, or "all"; default: the team\'s projects' },
       },
       required: ['from', 'to'],
     },
@@ -308,11 +280,12 @@ function grouper(d, groupBy) {
   return null;
 }
 
-async function teamTime({ from, to, groupBy }) {
+async function teamTime({ from, to, groupBy, projects }) {
   if (!raw()) await sync();
   const text = raw();
   if (!text) return { error: 'No Team Time data: the sync from Tempo and Jira stored nothing' };
   const d = JSON.parse(text);
+  const want = /^all$/i.test(String(projects || '').trim()) ? null : (projects ? String(projects).split(',').map((x) => x.trim()) : d.projects);
   const byPhase = d.phases.map(() => 0);
   const byPerson = {};
   const unclassified = {};
@@ -321,7 +294,7 @@ async function teamTime({ from, to, groupBy }) {
   const order = [];
   let total = 0;
   d.logs.forEach((r) => {
-    if (r[0] < from || r[0] > to) return;
+    if (r[0] < from || r[0] > to || (want && want.indexOf(r[2].split('-')[0]) < 0)) return;
     const it = d.issues[r[2]];
     total += r[3];
     if (group) {
@@ -340,7 +313,7 @@ async function teamTime({ from, to, groupBy }) {
   for (let t = Date.parse(`${from}T00:00:00Z`); t <= Date.parse(`${until}T00:00:00Z`); t += 864e5) { const w = new Date(t).getUTCDay(); if (w && w !== 6) workingDays += 1; }
   const people = Object.keys(byPerson).length;
   return {
-    from, to, dataAsOf: d.asOf, totalHours: hours(total),
+    from, to, projects: want || 'all', dataAsOf: d.asOf, totalHours: hours(total),
     capacity: {
       workingDays, peopleWhoLogged: people, capacityHoursEstimate: people * 8 * workingDays,
       utilizationPct: people && workingDays ? Math.round((1000 * total) / 60 / (people * 8 * workingDays)) / 10 : null,

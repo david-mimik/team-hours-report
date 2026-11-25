@@ -265,3 +265,44 @@ th.sortable[aria-sort="ascending"] .si,th.sortable[aria-sort="descending"] .si{o
 .tlp .t .nmcell{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;min-height:30px}.tlp .t .tk{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tlp .t .tk a{font-weight:600}.tlp .t .tk span{color:var(--muted)}
 .tlp .t .hrs{font-variant-numeric:tabular-nums;font-weight:600}.tlp .t .days{height:30px}.tlp .t .d{display:flex;align-items:flex-end;justify-content:center;padding-bottom:3px;height:100%}
 .tlp .cell{display:block;width:calc(100% - 6px);border-radius:3px;min-height:3px}.tlp .more{padding:6px 10px;border-top:1px solid var(--line)}
+
+/* Projects filter (Excel-style) and the project colours: the same colour on the button, list, chart, bars and labels */
+.pjdots{display:inline-flex;gap:2px;margin-right:2px}.pjdots i{width:8px;height:8px;border-radius:2px;display:block}
+.pjdrop{width:360px}
+.pjdrop label{display:flex;align-items:center;gap:7px}
+.pjdrop .pjsw,.plabel i,.pjkpi i{display:inline-block;width:10px;height:10px;border-radius:3px;flex:none}
+.pjdrop .pjn{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pjdrop .pjh{margin-left:auto;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pjdrop .tag{margin-left:4px}
+.pjdrop label.idle{opacity:.65}
+.pjdrop .pjmore{display:block;margin:6px 2px;font-size:12px}
+.pjdrop .pjnone{padding:8px;color:var(--muted);font-size:12px}
+.plabel{display:inline-flex;align-items:center;gap:6px}.plabel span{color:var(--muted);font-size:12px}
+.sheet tr.projrow td{font-weight:700}.sheet tr.projrow .pcount{font-weight:400;color:var(--muted);font-size:12px;margin-left:6px}
+.pcell{display:flex;align-items:center;gap:10px}
+.pmix{display:inline-flex;width:64px;height:8px;border-radius:4px;overflow:hidden;background:var(--soft);flex:none}.pmix i{display:block;height:100%}
+.pjkpi{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px}.pjkpi span{display:inline-flex;align-items:center;gap:4px}
+.lsel{font-weight:400;color:var(--muted);margin-left:6px}
+@media (max-width:760px){.pjdrop{width:min(360px,calc(100vw - 32px))}}
+
+/* Entries panel (Hours): summary line, a bar per day, grouped rows */
+.hdrill.dv header{align-items:flex-start;flex-wrap:wrap}.hdrill.dv header>span{flex-wrap:wrap;align-items:center}
+.dsum{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px;font-size:12px;color:var(--muted)}.dsum b{color:var(--fg);font-size:13px}.dsum .dfilt{color:var(--warn)}
+.dsearch{border:1px solid var(--line);background:var(--soft);color:var(--fg);border-radius:8px;padding:6px 9px;font:inherit;font-size:13px;width:200px}
+.dbars{display:flex;align-items:flex-end;gap:3px;padding:10px 14px 6px;border-bottom:1px solid var(--line);overflow-x:auto}
+.dbars .db{flex:1 0 18px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:66px;gap:3px}.dbars .db em{font-style:normal;font-size:10.5px;font-weight:600;color:var(--fg2);font-variant-numeric:tabular-nums}
+.dbars .db i{display:block;width:70%;max-width:26px;border-radius:3px 3px 0 0;background:var(--accent)}
+.dbars .db span{font-size:10px;color:var(--muted);white-space:nowrap}.dbars .db.we span{opacity:.6}.dbars .db.we i{opacity:.6}
+.hdrill.dv .dscroll{max-height:460px}
+.hdrill tr.dday td{position:sticky;top:29px;z-index:1;background:var(--soft);font-weight:700;border-top:1px solid var(--line)}
+.hdrill tr.dday .dcount{font-weight:400;color:var(--muted);font-size:12px;margin-left:10px}
+.hdrill td.dkey{white-space:nowrap;width:1%}.hdrill td.dkey a{font-weight:600}
+.hdrill td.dsumm{min-width:240px}
+.hdrill .dnote{display:block;font-size:12px;color:var(--muted);margin-top:2px}.hdrill .dnote.warn{color:var(--warn)}
+.hdrill .dx{margin-left:6px;font-size:11px;color:var(--muted);font-weight:600}
+.hdrill td.ddays{font-size:12px;color:var(--fg2);white-space:nowrap}
+.hdrill td.ddate{white-space:nowrap;font-weight:600;width:1%}
+.hdrill tr.dnew td{border-top:2px solid var(--line)}
+.dshare{display:inline-block;width:70px;height:8px;border-radius:4px;background:var(--soft);vertical-align:middle;overflow:hidden}.dshare i{display:block;height:100%;background:var(--accent)}
+.dempty{padding:18px;color:var(--muted);text-align:center}
+@media (max-width:760px){.dsearch{width:100%}.hdrill td.dsumm{min-width:160px}}

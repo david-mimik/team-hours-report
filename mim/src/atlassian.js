@@ -79,11 +79,41 @@ async function searchAll(s, jql, fields) {
   return out;
 }
 
-// Issues by id, 100 per search.
+// Run fn over items, at most n at a time; results in the items' order.
+async function pool(items, n, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  const run = async () => { while (next < items.length) { const i = next++; out[i] = await fn(items[i], i); } };
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, run));
+  return out;
+}
+
+// Issues by id, 100 per search, 4 searches at a time.
 async function issuesById(s, ids, fields) {
+  const found = await pool(chunks(ids, 100), 4, (g) => searchAll(s, `id in (${g.join(',')})`, fields));
+  return [].concat(...found);
+}
+
+// Every project Jira shows: { KEY: name }.
+async function projectNames(s) {
+  const out = {};
+  for (let at = 0; ; at += 50) {
+    const r = await jira(s, 'Jira projects', `/rest/api/3/project/search?maxResults=50&startAt=${at}`);
+    (r.values || []).forEach((p) => { out[p.key] = p.name; });
+    if (r.isLast !== false || !(r.values || []).length) break;
+  }
+  return out;
+}
+
+// Every Tempo worklog between two dates, in every project (the whole Tempo instance).
+async function allWorklogs(s, from, to) {
+  let url = `${s.tempoBase}/worklogs?from=${from}&to=${to}&limit=1000`;
   let out = [];
-  const groups = chunks(ids, 100);
-  for (let i = 0; i < groups.length; i++) out = out.concat(await searchAll(s, `id in (${groups[i].join(',')})`, fields));
+  while (url) {
+    const r = await tempo(s, 'Tempo worklogs', url);
+    out = out.concat(r.results || []);
+    url = (r.metadata && r.metadata.next) || null;
+  }
   return out;
 }
 
@@ -153,4 +183,4 @@ async function schedule(s, accountId, from, to) {
   return (r && r.results) || [];
 }
 
-module.exports = { settings, jira, searchAll, issuesById, users, project, board, sprints, worklogs, userWorklogs, schedule };
+module.exports = { settings, jira, searchAll, issuesById, users, project, board, sprints, worklogs, userWorklogs, schedule, pool, projectNames, allWorklogs };

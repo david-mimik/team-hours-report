@@ -4,18 +4,18 @@
 import { useMemo, useState } from 'react';
 import {
   addMonths, dd, DD, forecastRange, forecastWeeks, inScope, isoWeek, logsIn, MON, MONL, minutesByPerson, mondayOf, monthEnd, plusD, prevRange, wdays,
-  type Data, type Log, type Person, type Range,
+  type Data, type Log, type Person, type ProjectInfo, type Range,
 } from './model';
 import { exported, exportHtml } from './export';
 import { rememberForecast, toHash, type State } from './state';
 import { SortTh, sortRows, tip, toast, Who } from './ui';
 
-type Props = { data: Data; rg: Range; today: string; st: State; set: (p: Partial<State>) => void };
+// data: the selected projects' worklogs only; plist: every project with its colour (the same as the Projects filter's)
+type Props = { data: Data; plist: ProjectInfo[]; rg: Range; today: string; st: State; set: (p: Partial<State>) => void };
 type Col = { key: string; label: string; short?: string; sub: string; a: string; b: string; open: boolean; mstart?: boolean };
 type Drill = { pi: number | null; a: string; b: string; proj?: string; title: string };
 
 const dShort = (s: string) => MON[+s.slice(5, 7) - 1] + ' ' + +s.slice(8, 10);
-const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 // A month's ISO weeks, whole (Monday to Sunday), each under the month of its Thursday, so a week is never split at a
 // month end; the first and last month also take the weeks that overlap the period's start and end, which alone cut one.
@@ -50,7 +50,10 @@ const back = (s0: string, n: number) => {
   return first.toISOString().slice(0, 8) + String(Math.min(+s0.slice(8, 10), last)).padStart(2, '0');
 };
 
-export function Hours({ data, rg: chosen, today, st, set }: Props) {
+export function Hours({ data, plist, rg: chosen, today, st, set }: Props) {
+  const pinfo = new Map(plist.map((p) => [p.key, p]));
+  const pcol = (k: string) => pinfo.get(k)?.color || '#8c97a8';
+  const porder = (k: string) => { const i = plist.findIndex((p) => p.key === k); return i < 0 ? 999 : i; };
   const [drill, setDrill] = useState<Drill | null>(null);
   const rg = { ...chosen, ...hoursRange(chosen, st.hcols === 'week', today) }, trimmed = rg.a !== chosen.a || rg.b !== chosen.b;
   const fmtH = (m: number) => (st.format === 'dec' ? (m / 60).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.floor(m / 60) + ':' + String(Math.round(m) % 60).padStart(2, '0'));
@@ -85,8 +88,7 @@ export function Hours({ data, rg: chosen, today, st, set }: Props) {
       .filter((x) => inScope(x.p, x.tot, st.people) && (x.tot > 0 || before.has(x.p.i)));
     const projects = new Map<number, string[]>();
     logsIn(data.logs, rg.a, rg.b).forEach((l) => { const v = projects.get(l.p) || []; if (!v.includes(l.proj)) v.push(l.proj); projects.set(l.p, v); });
-    const main = data.snap.projects[0];
-    projects.forEach((v) => v.sort((x, y) => (x === main ? -1 : y === main ? 1 : x.localeCompare(y))));
+    projects.forEach((v) => v.sort((x, y) => porder(x) - porder(y)));
     // the previous period, with the same rule for who counts: for a preset of whole months shown by month, the same days
     // that many months earlier (Last 3 months, Sep 1 – Nov 10, against Jun 1 – Aug 10, as the month chart does); otherwise
     // the same number of days just before
@@ -97,7 +99,7 @@ export function Hours({ data, rg: chosen, today, st, set }: Props) {
     const fw = forecastWeeks(today);
     const hist = fw.hist.map((h) => minutesByPerson(data.logs, h.a, h.b));
     return { groups, cols, span, people, projects, pr, prevBy, fw, hist };
-  }, [data, rg.a, rg.b, chosen.p, st.hcols, st.people, today]);
+  }, [data, rg.a, rg.b, chosen.p, st.hcols, st.people, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { groups, cols, span, projects, pr, prevBy, fw, hist } = m;
   const rows = sortRows(m.people, st.sortH, (x) => x.p.name, (x) => x.tot);
@@ -154,7 +156,24 @@ export function Hours({ data, rg: chosen, today, st, set }: Props) {
     if (p.former || (c.open && st.hcols === 'week') || !wdTo(c) || !usual.get(p.i)) return '';
     return mins === 0 ? ' zero' : mins < 0.6 * usual.get(p.i)! * wdTo(c) ? ' low' : '';
   };
-  const projLabel = (pr0: string) => (pr0 === data.snap.projects[0] ? pr0 : `${pr0} (counts as ${data.snap.projects[0]})`);
+  const projLabel = (pr0: string) => <span className="plabel"><i style={{ background: pcol(pr0) }} /><b>{pr0}</b> <span>{pinfo.get(pr0)?.name !== pr0 ? pinfo.get(pr0)?.name : ''}</span></span>;
+  // the selected projects with hours in the period, the order of the Projects filter: their totals, and their people
+  const projRows = [...new Set(rows.flatMap((x) => projects.get(x.p.i) || []))].sort((a, b) => porder(a) - porder(b))
+    .map((k) => ({ k, tot: rows.reduce((t, x) => t + span(x.p.i, rg.a, rg.b, k), 0), people: rows.filter((x) => (projects.get(x.p.i) || []).includes(k)).map((x) => ({ x, tot: span(x.p.i, rg.a, rg.b, k) })).sort((p, q) => q.tot - p.tot || p.x.p.name.localeCompare(q.x.p.name)) }))
+    .filter((r) => r.tot > 0);
+  const projSorted = st.sortH.k === 'name' ? projRows.slice().sort((a, b) => st.sortH.d * a.k.localeCompare(b.k)) : projRows.slice().sort((a, b) => st.sortH.d * (a.tot - b.tot) || a.k.localeCompare(b.k));
+  const byProj = st.hrows === 'projects';
+  // a person's hours by project, as a small bar of the project colours (shown when the selection has more than one project)
+  const mix = (pi: number, tot: number) => {
+    const pj = projects.get(pi) || [];
+    if (pj.length < 2 || !tot) return null;
+    const parts = pj.map((k) => [k, span(pi, rg.a, rg.b, k)] as const).filter((x) => x[1] > 0);
+    return (
+      <span className="pmix" {...tip('Hours by project', parts.map(([k, v]) => `${k} ${Math.round((100 * v) / tot)}% · ${fmtH(v)}${hU}`).join('  ·  '))}>
+        {parts.map(([k, v]) => <i key={k} style={{ width: (100 * v) / tot + '%', background: pcol(k) }} />)}
+      </span>
+    );
+  };
 
   const numCell = (mins: number, c: Col, p: Person, proj?: string) => (c.a > today
     ? <td key={c.key} className="n open">–</td>
@@ -172,12 +191,17 @@ export function Hours({ data, rg: chosen, today, st, set }: Props) {
   const mt = groups.map((g) => {
     const last = monthEnd(g.ym), a = g.ym + '-01' < rg.a ? rg.a : g.ym + '-01', b = last > rg.b ? rg.b : last;
     const pa = back(a, groups.length), pb = back(b, groups.length);
-    return { ym: g.ym, a, b, m: rows.reduce((s, x) => s + span(x.p.i, a, b), 0), part: a !== g.ym + '-01' || b !== last, pa, pb, pm: scopeSum(pa, pb) };
+    const byP = projRows.map((r) => [r.k, rows.reduce((s, x) => s + span(x.p.i, a, b, r.k), 0)] as const);
+    return { ym: g.ym, a, b, m: rows.reduce((s, x) => s + span(x.p.i, a, b), 0), byP, part: a !== g.ym + '-01' || b !== last, pa, pb, pm: scopeSum(pa, pb) };
   });
 
   function exportCSV() {
-    const L: string[][] = [['Person', ...cols.map((c) => c.label.replace('*', '') + (c.sub ? ` (${c.sub})` : '')), 'Total']];
-    rows.forEach((x) => {
+    const L: string[][] = [[byProj ? 'Project' : 'Person', ...cols.map((c) => c.label.replace('*', '') + (c.sub ? ` (${c.sub})` : '')), 'Total']];
+    if (byProj) projSorted.forEach((r) => {
+      L.push([`${r.k} · ${pinfo.get(r.k)?.name || r.k}`, ...cols.map((c) => (r.people.reduce((t, q) => t + cell(q.x.p.i, c, r.k), 0) / 60).toFixed(2)), (r.tot / 60).toFixed(2)]);
+      r.people.forEach((q) => L.push([`  ${r.k} · ${q.x.p.name}`, ...cols.map((c) => (cell(q.x.p.i, c, r.k) / 60).toFixed(2)), (q.tot / 60).toFixed(2)]));
+    });
+    else rows.forEach((x) => {
       L.push([x.p.name + (x.p.former ? ' (former)' : ''), ...cols.map((c) => (cell(x.p.i, c) / 60).toFixed(2)), (x.tot / 60).toFixed(2)]);
       const pj = projects.get(x.p.i) || [];
       if (pj.length > 1) pj.forEach((j) => L.push([`  ${x.p.name} · ${j}`, ...cols.map((c) => (cell(x.p.i, c, j) / 60).toFixed(2)), (span(x.p.i, rg.a, rg.b, j) / 60).toFixed(2)]));
@@ -188,7 +212,7 @@ export function Hours({ data, rg: chosen, today, st, set }: Props) {
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
     a.download = `team-hours-by-${st.hcols}_${rg.a}_to_${rg.b}.csv`;
     a.click();
-    toast(`Exported ${rows.length} people · ${a.download}`);
+    toast(`Exported ${byProj ? projSorted.length + ' projects' : rows.length + ' people'} · ${a.download}`);
   }
 
   // an offline copy of this report, as it is now (Hours, with every person's data, so the reader can filter)
@@ -216,6 +240,10 @@ export function Hours({ data, rg: chosen, today, st, set }: Props) {
               <button aria-pressed={st.hcols === 'week'} onClick={() => { setDrill(null); set({ hcols: 'week' }); }}>Weeks</button>
               <button aria-pressed={st.hcols === 'month'} onClick={() => { setDrill(null); set({ hcols: 'month' }); }}>Months</button>
             </div>
+            <div className="seg" role="group" aria-label="Rows" {...tip('Rows', 'People: one row per person, a line per project under it. Projects: one row per project, its people under it.')}>
+              <button aria-pressed={!byProj} onClick={() => { setDrill(null); set({ hrows: 'people' }); }}>People ▸ projects</button>
+              <button aria-pressed={byProj} onClick={() => { setDrill(null); set({ hrows: 'projects' }); }}>Projects ▸ people</button>
+            </div>
             <label className="lbl">Format <select value={st.format} onChange={(e) => set({ format: e.target.value as State['format'] })}><option value="dec">0.00 h</option><option value="hm">h:mm</option></select></label>
             <button className="btn fcbtn" aria-pressed={fcOn} disabled={!fcAllowed} onClick={() => toggleFc(!st.forecast)}
               {...tip('Forecast next 3 weeks', fcAllowed
@@ -238,6 +266,8 @@ export function Hours({ data, rg: chosen, today, st, set }: Props) {
             <div className="s">in the period{st.cmp ? ` · previous: ${pN}` : ''}</div></div>
           <div className="panel kpi"><div className="k">Average per person</div><div className="v">{fmtH(Math.round(avg))}{hU}{delta(avg, pAvg, 'pct')}</div>
             <div className="s">per person who logged time{st.cmp ? ` · previous: ${fmtH(Math.round(pAvg))}${hU}` : ''}</div></div>
+          <div className="panel kpi"><div className="k">Projects with hours</div><div className="v">{projRows.length}</div>
+            <div className="s pjkpi">{projRows.slice(0, 4).map((r) => <span key={r.k}><i style={{ background: pcol(r.k) }} />{r.k} {grand ? Math.round((100 * r.tot) / grand) : 0}%</span>)}{projRows.length > 4 && <span>+{projRows.length - 4} more</span>}</div></div>
           {fcOn && (
             <div className="panel kpi fckpi"><div className="k">Next 3 weeks · forecast</div><div className="v">{nf(t3.lo)}–{nf(t3.hi)} h</div>
               <div className="s">W{fw.next[0].w}–W{fw.next[2].w} · {dShort(fw.next[0].a)} – {dShort(fw.next[2].b)} · {teamFc.lo}–{teamFc.hi} h a week, from the last 8 full weeks · not in totals</div></div>
@@ -258,7 +288,7 @@ export function Hours({ data, rg: chosen, today, st, set }: Props) {
               <figcaption>
                 <span>Total hours per month</span>
                 <span className="hleg">
-                  <span><i style={{ background: 'var(--accent)' }} />{MON[+mt[0].ym.slice(5, 7) - 1]}–{MON[+mt[mt.length - 1].ym.slice(5, 7) - 1]} {mt[mt.length - 1].ym.slice(0, 4)}</span>
+                  {projRows.map((r) => <span key={r.k}><i style={{ background: pcol(r.k) }} />{r.k}</span>)}
                   {f3 && <span><i className="fcsw" />Forecast, next 3 weeks</span>}
                   {cmp && <span><i style={{ background: 'var(--cmp)' }} />Previous: {MON[+mt[0].pa.slice(5, 7) - 1]}–{MON[+mt[mt.length - 1].pa.slice(5, 7) - 1]} {mt[mt.length - 1].pa.slice(0, 4)}</span>}
                 </span>
@@ -275,9 +305,9 @@ export function Hours({ data, rg: chosen, today, st, set }: Props) {
                   const cx = left + k * bw + bw / 2, xc = cmp ? cx + 2 : cx - w / 2, xp = cx - w - 2, pct = x.pm ? Math.round((100 * (x.m - x.pm)) / x.pm) : null;
                   return (
                     <g key={x.ym} {...tip(MONL[+x.ym.slice(5, 7) - 1] + ' ' + x.ym.slice(0, 4) + (x.part ? ` (${rng(x.a, x.b)})` : ''),
-                      cmp ? `Previous: ${rng(x.pa, x.pb)}, ${x.pa.slice(0, 4)} · ${fmtH(x.pm)} h${pct !== null ? ` · ${pct > 0 ? '+' : ''}${pct}%` : ''}` : undefined, `${fmtH(x.m)} h`)}>
+                      x.byP.filter((q) => q[1] > 0).map(([k, v]) => `${k} ${fmtH(v)} h`).join(' · ') + (cmp ? `\nPrevious: ${rng(x.pa, x.pb)}, ${x.pa.slice(0, 4)} · ${fmtH(x.pm)} h${pct !== null ? ` · ${pct > 0 ? '+' : ''}${pct}%` : ''}` : ''), `${fmtH(x.m)} h`)}>
                       {cmp && <rect x={xp} y={y(x.pm)} width={w} height={y(0) - y(x.pm)} rx="3" fill="var(--cmp)" />}
-                      <rect x={xc} y={y(x.m)} width={w} height={y(0) - y(x.m)} rx="3" fill="var(--accent)" opacity={x.part ? 0.6 : 1} />
+                      {(() => { let acc = 0; return x.byP.filter((q) => q[1] > 0).map(([k, v]) => { const y1 = y(acc + v), h = y(acc) - y1; acc += v; return <rect key={k} x={xc} y={y1} width={w} height={h} fill={pcol(k)} opacity={x.part ? 0.6 : 1} stroke="var(--panel)" strokeWidth="0.5" />; }); })()}
                       <text x={xc + w / 2} y={y(x.m) - 5} textAnchor="middle" className="val">{nf(Math.round(x.m / 60))}</text>
                       <text x={cx} y={H - 6} textAnchor="middle">{MON[+x.ym.slice(5, 7) - 1]} {x.ym.slice(0, 4)}{x.part ? '*' : ''}</text>
                     </g>
@@ -333,7 +363,7 @@ export function Hours({ data, rg: chosen, today, st, set }: Props) {
                   </tr>
                 )}
                 <tr>
-                  <SortTh k="name" label="Person" sort={st.sortH} onSort={(s) => set({ sortH: s })} />
+                  <SortTh k="name" label={byProj ? 'Project' : 'Person'} sort={st.sortH} onSort={(s) => set({ sortH: s })} />
                   {cols.map((c) => (
                     <th key={c.key} className={`wk${c.mstart ? ' mstart' : ''}`}>
                       <button className="mbtn" title={`Show all entries in ${c.label}`} onClick={() => showDrill({ pi: null, a: c.a, b: c.b, title: `Everyone shown · ${c.label}${c.sub ? ` (${c.sub})` : ''}` })}>
@@ -356,11 +386,32 @@ export function Hours({ data, rg: chosen, today, st, set }: Props) {
                 </tr>
               </thead>
               <tbody>
-                {rows.flatMap((x) => {
+                {byProj ? projSorted.flatMap((r) => [
+                  <tr className="person projrow" key={r.k}>
+                    <td><button className="pbtn" title={`Show every entry on ${r.k} in the period`} onClick={() => showDrill({ pi: null, a: rg.a, b: rg.b, proj: r.k, title: `${r.k} · everyone shown · whole period` })}>{projLabel(r.k)}</button> <span className="pcount">{r.people.length} {r.people.length === 1 ? 'person' : 'people'}</span></td>
+                    {cols.map((c) => {
+                      const v = r.people.reduce((t, q) => t + cell(q.x.p.i, c, r.k), 0);
+                      return c.a > today ? <td key={c.key} className="n open">–</td> : (
+                        <td key={c.key} className={`n hcell${c.open ? ' open' : ''}${c.mstart ? ' mstart' : ''}`} {...tip(`${r.k} · ${c.label}${c.sub ? ` (${c.sub})` : ''}`, undefined, `${fmtH(v)} h, click for the entries`)}
+                          onClick={() => setDrill({ pi: null, a: c.a, b: c.b, proj: r.k, title: `${r.k} · ${c.a === c.b ? dShort(c.a) : dShort(c.a) + '–' + dShort(c.b)}` })}>{fmtH(v)}</td>
+                      );
+                    })}
+                    <td className="n grand">{fmtH(r.tot)}</td>
+                    {blankFc()}
+                  </tr>,
+                  ...r.people.map((q) => (
+                    <tr className="proj" key={r.k + q.x.p.i}>
+                      <td><Who p={q.x.p} /></td>
+                      {cols.map((c) => numCell(cell(q.x.p.i, c, r.k), c, q.x.p, r.k))}
+                      <td className="n grand">{fmtH(q.tot)}</td>
+                      {blankFc()}
+                    </tr>
+                  )),
+                ]) : rows.flatMap((x) => {
                   const pj = projects.get(x.p.i) || [];
                   const out = [
                     <tr className="person" key={x.p.i}>
-                      <td><button className="pbtn" title={`Show all of ${x.p.name}’s entries in the period`} onClick={() => showDrill({ pi: x.p.i, a: rg.a, b: rg.b, title: `${x.p.name} · whole period` })}><Who p={x.p} /></button></td>
+                      <td><div className="pcell"><button className="pbtn" title={`Show all of ${x.p.name}’s entries in the period`} onClick={() => showDrill({ pi: x.p.i, a: rg.a, b: rg.b, title: `${x.p.name} · whole period` })}><Who p={x.p} /></button>{mix(x.p.i, x.tot)}</div></td>
                       {cols.map((c) => numCell(cell(x.p.i, c), c, x.p))}
                       <td className="n grand">{fmtH(x.tot)}</td>
                       {fcCells(x.p.name, personFc(x.p))}
@@ -381,42 +432,156 @@ export function Hours({ data, rg: chosen, today, st, set }: Props) {
           ) : <div className="state">No hours logged by the selected people in this period.</div>}
         </div>
 
-        {drill && <DrillPanel data={data} drill={drill} names={drill.pi !== null ? [drill.pi] : rows.map((x) => x.p.i)} fmtH={fmtH} onClose={() => setDrill(null)} />}
+        {drill && <DrillPanel key={drill.title + drill.a + drill.b} data={data} drill={drill} names={drill.pi !== null ? [drill.pi] : rows.map((x) => x.p.i)} fmtH={fmtH} onClose={() => setDrill(null)} />}
 
-        <div className="foot"><b>Former members with time in the period are always included</b> (tagged “Former”), whatever “Show former members” says; otherwise the total would not match Tempo. Hours are summed in minutes, so every row and column adds up exactly to its total. Project lines appear when a person logged in more than one project.</div>
+        <div className="foot"><b>Former members with time in the period are always included</b> (tagged “Former”), whatever “Show former members” says; otherwise the total would not match Tempo. Hours are summed in minutes, so every row and column adds up exactly to its total. Only the projects chosen in Projects are counted; a person who logged in more than one of them gets a line per project and a bar of their mix, in each project’s colour.</div>
       </div>
     </section>
   );
 }
+
+// The entries behind a number, made to scan: a summary line and a bar per day, then By day (a header per day with its
+// total; one row per ticket that day, repeated entries merged), By ticket (ranked by hours, with a share bar and the days
+// worked) or All entries. Tempo's automatic descriptions ("Working on work item ZR-1") are hidden; one that names another
+// ticket is flagged, since the time may belong there. The Project column shows only when the entries span projects.
+type DView = 'day' | 'ticket' | 'all';
+const AUTO = /^working on (?:work item|issue)\s+([A-Z][A-Z0-9]+-\d+)\s*$/i;
+const WDL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 function DrillPanel({ data, drill, names, fmtH, onClose }: { data: Data; drill: Drill; names: number[]; fmtH: (m: number) => string; onClose: () => void }) {
+  const [view, setView] = useState<DView>('day');
+  const [q, setQ] = useState('');
   const set = new Set(names), many = names.length > 1;
-  const logs = logsIn(data.logs, drill.a, drill.b).filter((l) => set.has(l.p) && (!drill.proj || l.proj === drill.proj))
-    .sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : data.people[x.p].name.localeCompare(data.people[y.p].name)));
-  const tot = logs.reduce((a, l) => a + l.min, 0);
+  const all = logsIn(data.logs, drill.a, drill.b).filter((l) => set.has(l.p) && (!drill.proj || l.proj === drill.proj))
+    .sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : data.people[x.p].name.localeCompare(data.people[y.p].name) || x.key.localeCompare(y.key)));
+  const summary = (k: string) => data.snap.issues[k]?.[0] || '';
+  const needle = q.trim().toLowerCase();
+  const logs = needle ? all.filter((l) => `${l.key} ${summary(l.key)} ${l.desc} ${data.people[l.p].name}`.toLowerCase().includes(needle)) : all;
+  const tot = logs.reduce((a, l) => a + l.min, 0), allTot = all.reduce((a, l) => a + l.min, 0);
+  const days = [...new Set(logs.map((l) => l.date))], tickets = [...new Set(logs.map((l) => l.key))], projs = [...new Set(logs.map((l) => l.proj))];
+  const showProj = projs.length > 1;
+  const h = (m: number) => `${fmtH(m)} h`;
+  const jl = (k: string) => (k.startsWith('#') ? k : <a href={`${data.snap.jiraBase}/browse/${k}`} target="_blank" rel="noreferrer">{k}</a>);
+  // a description worth reading: not Tempo's automatic one for its own ticket
+  const note = (key: string, desc: string) => {
+    const m = AUTO.exec(desc.trim());
+    if (!desc.trim() || (m && m[1].toUpperCase() === key.toUpperCase())) return null;
+    if (m) return <span className="dnote warn" title="The description names another ticket: the time may belong there">↪ {m[1]}</span>;
+    return <span className="dnote">{desc}</span>;
+  };
+  const wd = (d: string) => DD(d).getUTCDay();
+  const dayLbl = (d: string) => `${WDL[wd(d)].slice(0, 3)}, ${dShort(d)}`;
+  // a bar per day of the range (up to 31 days), so the shape of the work shows before the rows
+  const span0: string[] = [];
+  for (let d = drill.a; d <= drill.b && span0.length < 31; d = plusD(d, 1)) span0.push(d);
+  const perDay = new Map<string, number>();
+  logs.forEach((l) => perDay.set(l.date, (perDay.get(l.date) || 0) + l.min));
+  const maxDay = Math.max(480, ...perDay.values());
+
+  // By day: per day, per person and ticket, the entries merged
+  const byDay = days.map((d) => {
+    const ls = logs.filter((l) => l.date === d), groups = new Map<string, Log[]>();
+    ls.forEach((l) => { const k = l.p + '|' + l.key; (groups.get(k) || groups.set(k, []).get(k)!).push(l); });
+    return { d, tot: ls.reduce((a, l) => a + l.min, 0), rows: [...groups.values()].map((g) => ({ g, min: g.reduce((a, l) => a + l.min, 0) })).sort((a, b) => b.min - a.min) };
+  });
+  // By ticket: ranked by hours
+  const byTicket = tickets.map((k) => {
+    const ls = logs.filter((l) => l.key === k);
+    return { k, ls, min: ls.reduce((a, l) => a + l.min, 0), days: [...new Set(ls.map((l) => l.date))], people: [...new Set(ls.map((l) => l.p))] };
+  }).sort((a, b) => b.min - a.min || a.k.localeCompare(b.k));
+  const topT = byTicket.length ? byTicket[0].min : 1;
+  const cols = (many ? 1 : 0) + (showProj ? 1 : 0);
+
   return (
-    <section className="hdrill" id="hDrill" aria-live="polite">
-      <header><h3>{drill.title} · {fmtH(tot)} h · {logs.length} entr{logs.length === 1 ? 'y' : 'ies'}</h3><button className="btn" onClick={onClose}>Close</button></header>
+    <section className="hdrill dv" id="hDrill" aria-live="polite">
+      <header>
+        <div>
+          <h3>{drill.title}</h3>
+          <div className="dsum">
+            <b>{h(tot)}</b><span>{logs.length} {logs.length === 1 ? 'entry' : 'entries'}</span><span>{days.length} {days.length === 1 ? 'day' : 'days'}</span><span>{tickets.length} {tickets.length === 1 ? 'ticket' : 'tickets'}</span>
+            {needle && <span className="dfilt">filtered from {h(allTot)}</span>}
+          </div>
+        </div>
+        <span>
+          <input type="search" className="dsearch" placeholder="Search ticket, summary…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search the entries" />
+          <span className="seg" role="group" aria-label="Group the entries">
+            {([['day', 'By day'], ['ticket', 'By ticket'], ['all', 'All entries']] as [DView, string][]).map(([v, l]) => <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>{l}</button>)}
+          </span>
+          <button className="btn" onClick={onClose}>Close</button>
+        </span>
+      </header>
+
+      {span0.length > 1 && (
+        <div className="dbars" aria-label="Hours per day">
+          {span0.map((d) => {
+            const v = perDay.get(d) || 0;
+            return (
+              <div key={d} className={`db${wd(d) % 6 ? '' : ' we'}`} {...tip(dayLbl(d), undefined, v ? h(v) : 'no hours')}>
+                {v > 0 && span0.length <= 14 && <em>{fmtH(v)}</em>}
+                <i style={{ height: `${Math.max(v ? 3 : 0, (v / maxDay) * 34)}px` }} />
+                <span>{span0.length <= 14 ? `${WDL[wd(d)][0]} ${+d.slice(8, 10)}` : +d.slice(8, 10)}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       <div className="dscroll">
-        <table>
-          <thead><tr><th>Date</th>{many && <th>Person</th>}<th>Jira issue</th><th>Summary</th><th>Project</th><th className="n">Hours</th><th>Description</th></tr></thead>
-          <tbody>
-            {logs.length ? logs.map((l, k) => (
-              <tr key={k}>
-                <td>{l.date} ({WD[DD(l.date).getUTCDay()]})</td>
-                {many && <td>{data.people[l.p].name}</td>}
-                <td>{l.key.startsWith('#') ? l.key : <a href={`${data.snap.jiraBase}/browse/${l.key}`} target="_blank" rel="noreferrer">{l.key}</a>}</td>
-                <td>{data.snap.issues[l.key]?.[0]}</td>
-                <td>{l.proj}</td>
-                <td className="n">{fmtH(l.min)}</td>
-                <td>{l.desc}</td>
-              </tr>
-            )) : <tr><td colSpan={many ? 7 : 6}>No entries.</td></tr>}
-          </tbody>
-          <tfoot><tr><td colSpan={many ? 5 : 4}>Total</td><td className="n">{fmtH(tot)}</td><td /></tr></tfoot>
-        </table>
+        {!logs.length ? <div className="dempty">{needle ? 'No entry matches the search.' : 'No entries.'}</div> : view === 'day' ? (
+          <table>
+            <thead><tr>{many && <th>Person</th>}<th>Ticket</th><th>Summary</th>{showProj && <th>Project</th>}<th className="n">Hours</th></tr></thead>
+            {byDay.map(({ d, tot: dt, rows }) => (
+              <tbody key={d}>
+                <tr className="dday"><td colSpan={2 + cols}>{dayLbl(d)}<span className="dcount">{rows.reduce((a, r) => a + r.g.length, 0)} entries</span></td><td className="n">{h(dt)}</td></tr>
+                {rows.map(({ g, min }) => (
+                  <tr key={g[0].p + g[0].key}>
+                    {many && <td>{data.people[g[0].p].name}</td>}
+                    <td className="dkey">{jl(g[0].key)}</td>
+                    <td className="dsumm">{summary(g[0].key)}{[...new Set(g.map((l) => l.desc))].map((x) => <span key={x}>{note(g[0].key, x)}</span>)}</td>
+                    {showProj && <td>{g[0].proj}</td>}
+                    <td className="n">{fmtH(min)}{g.length > 1 && <span className="dx" title={g.map((l) => fmtH(l.min)).join(' + ')}>×{g.length}</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            ))}
+            <tfoot><tr><td colSpan={2 + cols}>Total · {days.length} days</td><td className="n">{h(tot)}</td></tr></tfoot>
+          </table>
+        ) : view === 'ticket' ? (
+          <table>
+            <thead><tr><th>Ticket</th><th>Summary</th>{showProj && <th>Project</th>}<th>Days worked</th><th>Share</th><th className="n">Hours</th></tr></thead>
+            <tbody>
+              {byTicket.map((t) => (
+                <tr key={t.k}>
+                  <td className="dkey">{jl(t.k)}</td>
+                  <td className="dsumm">{summary(t.k)}{many && <span className="dnote">{t.people.map((p) => data.people[p].name).join(', ')}</span>}</td>
+                  {showProj && <td>{t.ls[0].proj}</td>}
+                  <td className="ddays">{t.days.length <= 4 ? t.days.map((d) => dShort(d)).join(', ') : `${t.days.length} days · ${dShort(t.days[0])} – ${dShort(t.days[t.days.length - 1])}`}</td>
+                  <td><span className="dshare"><i style={{ width: `${(100 * t.min) / topT}%` }} /></span> {Math.round((100 * t.min) / (tot || 1))}%</td>
+                  <td className="n">{fmtH(t.min)}{t.ls.length > 1 && <span className="dx">×{t.ls.length}</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot><tr><td colSpan={4 + (showProj ? 1 : 0)}>Total · {tickets.length} tickets</td><td className="n">{h(tot)}</td></tr></tfoot>
+          </table>
+        ) : (
+          <table>
+            <thead><tr><th>Date</th>{many && <th>Person</th>}<th>Ticket</th><th>Summary</th>{showProj && <th>Project</th>}<th className="n">Hours</th></tr></thead>
+            <tbody>
+              {logs.map((l, k) => (
+                <tr key={k} className={k > 0 && logs[k - 1].date !== l.date ? 'dnew' : ''}>
+                  <td className="ddate">{k > 0 && logs[k - 1].date === l.date ? '' : dayLbl(l.date)}</td>
+                  {many && <td>{data.people[l.p].name}</td>}
+                  <td className="dkey">{jl(l.key)}</td>
+                  <td className="dsumm">{summary(l.key)}{note(l.key, l.desc)}</td>
+                  {showProj && <td>{l.proj}</td>}
+                  <td className="n">{fmtH(l.min)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot><tr><td colSpan={3 + cols}>Total · {logs.length} entries</td><td className="n">{h(tot)}</td></tr></tfoot>
+          </table>
+        )}
       </div>
     </section>
   );
 }
-

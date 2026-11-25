@@ -7,7 +7,8 @@ export type Snapshot = {
   from: string;
   to: string;
   jiraBase: string;
-  projects: string[];
+  projects: string[]; // the team's projects: the Projects filter's default
+  names?: Record<string, string>; // every project with worklogs: KEY -> name
   phases: string[];
   people: [string, 0 | 1][];
   sprints: [string, string, string, string][];
@@ -17,7 +18,7 @@ export type Snapshot = {
   excluded?: { resolutions: string[]; worklogs: number; minutes: number };
   // Team load: the team's worklogs in every project and Tempo's required minutes a day, the last 120 days
   load?: {
-    from: string; to: string; logs: [string, number, string, number][]; req: [string, number, number][]; sched: number[];
+    from: string; to: string; req: [string, number, number][]; sched: number[];
     // ticket -> [summary, epic, Fix Versions, epic's release, is an epic]; versions: [name, start, release date, released]
     tickets?: Record<string, [string, string, string[], string, 0 | 1]>; versions?: [string, string, string, 0 | 1][]; overhead?: string[];
   };
@@ -40,11 +41,34 @@ export const PHASES: { name: string; color: string; desc: string; source: string
 ];
 export const UNCL = 6;
 
+// a worklog's project: its ticket key's prefix; "?" for a ticket Jira does not show
+export const projOf = (key: string) => (key.startsWith('#') ? '?' : key.split('-')[0]);
+
+// ---- projects: names, one colour each (the same on every chip, bar, chart and legend), the selection ----
+const PCOL = ['#2f6fde', '#e0702a', '#1f9e8f', '#8a5cd6', '#c99a06', '#d4549a', '#2f8ab8', '#5c8a2e', '#a35c2e', '#5d6bc4'];
+export type ProjectInfo = { key: string; name: string; color: string; minutes: number; recent: number; active: boolean; team: boolean };
+// every project with worklogs, the team's first, then the most hours in the last 90 days, then the most hours ever
+export function projectList(d: Data, today: string): ProjectInfo[] {
+  const since = plusD(today, -89), all = new Map<string, number>(), recent = new Map<string, number>();
+  d.logs.forEach((l) => { all.set(l.proj, (all.get(l.proj) || 0) + l.min); if (l.date >= since) recent.set(l.proj, (recent.get(l.proj) || 0) + l.min); });
+  const team = d.snap.projects;
+  const keys = [...all.keys()].sort((a, b) => (team.includes(a) ? team.indexOf(a) : 99) - (team.includes(b) ? team.indexOf(b) : 99)
+    || (recent.get(b) || 0) - (recent.get(a) || 0) || (all.get(b) || 0) - (all.get(a) || 0) || a.localeCompare(b));
+  return keys.map((k, i) => ({
+    key: k, name: k === '?' ? 'Tickets not visible in Jira' : d.snap.names?.[k] || k, color: i < PCOL.length && k !== '?' ? PCOL[i] : '#8c97a8',
+    minutes: all.get(k) || 0, recent: recent.get(k) || 0, active: (recent.get(k) || 0) > 0, team: team.includes(k),
+  }));
+}
+// the projects selected: the State's list, or the team's projects when it has none
+export const selectedProjects = (sel: string[] | null, d: Data) => new Set(sel || d.snap.projects);
+// the data narrowed to the selected projects (Hours reads only these worklogs)
+export const withProjects = (d: Data, sel: Set<string>): Data => ({ ...d, logs: d.logs.filter((l) => sel.has(l.proj)) });
+
 const AVATARS = ['#3b6fd8', '#8a5cd6', '#1f9e8f', '#e08a1e', '#d1495b', '#5c8a2e', '#2f8ab8', '#b85c9e', '#7a6a2e', '#3f7d5c', '#a35c2e', '#5d6bc4'];
 
 export function load(snap: Snapshot): Data {
   const people = snap.people.map(([name, active], i) => ({ i, name, former: !active, color: active ? AVATARS[i % AVATARS.length] : '#7d8590' }));
-  const logs = snap.logs.map(([date, p, key, min, desc]) => ({ date, p, key, min, desc, proj: key.split('-')[0], phase: (snap.issues[key] || ['', UNCL])[1] }));
+  const logs = snap.logs.map(([date, p, key, min, desc]) => ({ date, p, key, min, desc, proj: projOf(key), phase: (snap.issues[key] || ['', UNCL])[1] }));
   const sprints = snap.sprints.map(([full, start, end, state]) => ({ full, name: full.replace(/^[A-Z][A-Z0-9]*-\d{4}-/, ''), start, end, state }));
   return { snap, people, logs, sprints };
 }
@@ -178,11 +202,12 @@ export const forecastRange = (weekly: number[]) => ({
 // required over the period: over capacity above OVER %, full from FULL %, few hours below NONE %, under in between.
 // Required: the person's Tempo schedule (working days, holidays); with no schedule, 8 h a weekday. A former member with
 // no hours is left out. Where the hours went: r the release's tickets (Fix Version), n not in a release yet (no Fix
-// Version, in the release through its epic), h overhead epics, z other work of the project, x other projects.
+// Version, in the release through its epic), h overhead epics, z other work of the project (these four: the team's first
+// project, when it is selected), p the other selected projects, x projects not selected.
 export const LOAD = { over: 105, full: 90, none: 25, weeks: 2, perDay: 480 };
 export type LoadCls = 'over' | 'full' | 'under' | 'none';
-export type Cat = 'r' | 'n' | 'h' | 'z' | 'x';
-export const CATS: [Cat, string, string][] = [['r', 'This release', '#4b7bf0'], ['n', 'Not in a release yet', '#bb8b0b'], ['h', 'Overhead', '#ec6e21'], ['z', 'Other work', '#23a393'], ['x', 'Other projects', '#8b6cf0']];
+export type Cat = 'r' | 'n' | 'h' | 'z' | 'p' | 'x';
+export const CATS: [Cat, string, string][] = [['r', 'This release', '#4b7bf0'], ['n', 'Not in a release yet', '#bb8b0b'], ['h', 'Overhead', '#ec6e21'], ['z', 'Other work', '#23a393'], ['p', 'Other selected projects', '#d4549a'], ['x', 'Projects not selected', '#8b6cf0']];
 export type Split = Record<Cat, number>;
 export type LoadWeek = { a: string; b: string; required: number; logged: number; pct: number; cls: LoadCls; whole: boolean };
 export type LoadRow = {
@@ -192,7 +217,7 @@ export type LoadRow = {
 export type LoadEntry = { date: string; p: number; key: string; proj: string; min: number; summary: string; c: Cat };
 export type Release = { name: string; start: string; date: string; released: boolean };
 export const loadCls = (v: number): LoadCls => (v < LOAD.none / 100 ? 'none' : v > LOAD.over / 100 ? 'over' : v >= LOAD.full / 100 ? 'full' : 'under');
-const zero = (): Split => ({ r: 0, n: 0, h: 0, z: 0, x: 0 });
+const zero = (): Split => ({ r: 0, n: 0, h: 0, z: 0, p: 0, x: 0 });
 
 export const releases = (d: Data): Release[] => (d.snap.load?.versions || []).map(([name, start, date, released]) => ({ name, start, date, released: !!released }))
   .sort((a, b) => (a.date || '9999') < (b.date || '9999') ? -1 : (a.date || '9999') > (b.date || '9999') ? 1 : a.name.localeCompare(b.name));
@@ -203,10 +228,11 @@ export function currentRelease(d: Data, today: string) {
 }
 
 // where one worklog's hours went
-export function categoryOf(d: Data, release: string) {
+export function categoryOf(d: Data, release: string, sel: Set<string>) {
   const main = d.snap.projects[0], T = d.snap.load?.tickets || {}, ovh = new Set(d.snap.load?.overhead || []);
   return (key: string, proj: string): Cat => {
-    if (proj !== main) return 'x';
+    if (!sel.has(proj)) return 'x';
+    if (proj !== main) return 'p';
     const t = T[key];
     if (!t || t[4]) return ovh.has(key) ? 'h' : 'z'; // logged on the epic itself
     if (ovh.has(t[1])) return 'h';
@@ -216,22 +242,22 @@ export function categoryOf(d: Data, release: string) {
   };
 }
 
-export function loadEntries(d: Data, release: string): LoadEntry[] {
-  const cat = categoryOf(d, release), T = d.snap.load?.tickets || {};
-  return (d.snap.load?.logs || []).map(([date, p, key, min]) => {
-    const proj = key.startsWith('#') ? '?' : key.split('-')[0];
-    return { date, p, key, min, proj, summary: (T[key] || [d.snap.issues[key]?.[0] || ''])[0], c: cat(key, proj) };
-  });
+// every worklog Team load reads (the last 120 days, every project)
+export function loadEntries(d: Data, release: string, sel: Set<string>): LoadEntry[] {
+  const cat = categoryOf(d, release, sel), from = d.snap.load?.from || '9999';
+  return d.logs.filter((l) => l.date >= from).map((l) => ({ date: l.date, p: l.p, key: l.key, min: l.min, proj: l.proj, summary: d.snap.issues[l.key]?.[0] || '', c: cat(l.key, l.proj) }));
 }
 
-export function loadModel(d: Data, a: string, b: string, release: string) {
-  const L = d.snap.load!, sched = new Set(L.sched);
+// The team: everyone who logged time on a selected project in the last 120 days. Their load counts every project.
+export function loadModel(d: Data, a: string, b: string, release: string, sel: Set<string>) {
+  const L = d.snap.load!, sched = new Set(L.sched), all = loadEntries(d, release, sel);
+  const team = new Set(all.filter((e) => sel.has(e.proj)).map((e) => e.p));
   const days: string[] = [];
   for (let x = a; x <= b; x = plusD(x, 1)) days.push(x);
   const req = new Map<string, number>(), log = new Map<string, number>(), who = new Set<number>();
   const add = (m: Map<string, number>, k: string, v: number) => m.set(k, (m.get(k) || 0) + v);
-  L.req.forEach(([date, p, min]) => { if (date >= a && date <= b) { add(req, p + '|' + date, min); who.add(p); } });
-  const entries = loadEntries(d, release).filter((e) => e.date >= a && e.date <= b);
+  L.req.forEach(([date, p, min]) => { if (date >= a && date <= b && team.has(p)) { add(req, p + '|' + date, min); who.add(p); } });
+  const entries = all.filter((e) => e.date >= a && e.date <= b && team.has(e.p));
   entries.forEach((e) => { add(log, e.p + '|' + e.date, e.min); who.add(e.p); });
   const weekday = (x: string) => DD(x).getUTCDay() % 6 !== 0;
   const weeks: { a: string; b: string; days: string[] }[] = [];
@@ -257,9 +283,9 @@ export function loadModel(d: Data, a: string, b: string, release: string) {
   const act = rows.filter((r) => r.required > 0), count = (c: LoadCls) => act.filter((r) => r.cls === c).length;
   const required = act.reduce((t, r) => t + r.required, 0), logged = rows.reduce((t, r) => t + r.logged, 0), split = zero();
   rows.forEach((r) => (Object.keys(split) as Cat[]).forEach((k) => { split[k] += r.split[k]; }));
-  const main = d.snap.projects[0], pj = new Map<string, { project: string; minutes: number; people: number; own: boolean }>();
+  const pj = new Map<string, { project: string; minutes: number; people: number; own: boolean }>();
   rows.forEach((r) => Object.keys(r.projects).forEach((k) => {
-    const e = pj.get(k) || { project: k, minutes: 0, people: 0, own: k === main };
+    const e = pj.get(k) || { project: k, minutes: 0, people: 0, own: sel.has(k) };
     e.minutes += r.projects[k]; e.people += 1; pj.set(k, e);
   }));
   const projects = [...pj.values()].sort((x, y) => y.minutes - x.minutes || x.project.localeCompare(y.project));

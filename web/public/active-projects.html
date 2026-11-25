@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" href="data:," />
+<title>Active Projects</title>
+<!--
+  PROTOTYPE · Active Projects: who is working on each active project?
+  Rows: active team members. Columns: active projects. Cells: hours or % of the person's time (one at a time).
+  Live data: the mim's Team Time snapshot (GET team-time/data). Roles are set on this page and kept in this browser
+  (localStorage) until we decide where they live (Tempo team roles, or a roles list in the mim).
+  Plain HTML + JS, no build: web/public is copied as is into web/dist and uploaded with the page.
+-->
+<style>
+:root{
+  --bg:#f4f6fa; --panel:#fff; --soft:#f1f3f7; --line:#e3e7ee; --fg:#152033; --fg2:#4a5568; --muted:#6b7686;
+  --accent:#2f6fde; --accent-soft:#e8f0fd; --warn:#a86a00; --warn-bg:#fdf1d8; --radius:14px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1520; --panel:#171f2c; --soft:#1e2837; --line:#2a3546; --fg:#e8edf5; --fg2:#b9c3d2; --muted:#8c97a8;
+  --accent:#6b9cf0; --accent-soft:#1f2d47; --warn:#f0b54a; --warn-bg:#352a12;
+}}
+:root[data-theme="dark"]{
+  --bg:#0f1520; --panel:#171f2c; --soft:#1e2837; --line:#2a3546; --fg:#e8edf5; --fg2:#b9c3d2; --muted:#8c97a8;
+  --accent:#6b9cf0; --accent-soft:#1f2d47; --warn:#f0b54a; --warn-bg:#352a12;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accent)}
+.wrap{max-width:1320px;margin:0 auto;padding:20px 16px 48px}
+header.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+h1{margin:6px 0 2px;font-size:26px;letter-spacing:-.01em}
+h1 .proto{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--warn);background:var(--warn-bg);border-radius:999px;padding:3px 9px;vertical-align:middle;margin-left:8px}
+.sub,.asof{color:var(--muted);font-size:13px}.asof{font-size:12px;margin-top:3px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 1px 2px rgba(16,24,40,.06)}
+.bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:12px 14px;position:sticky;top:0;z-index:20}
+.grp{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:relative}
+.lbl{font-size:12px;font-weight:600;color:var(--muted)}
+select,input[type=date],input[type=number]{border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:10px;padding:7px 10px;font:inherit;font-size:13px}
+input[type=number]{width:64px}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--fg);font:inherit;font-size:13px;font-weight:600;border-radius:10px;padding:7px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.btn:hover{border-color:var(--accent)}.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.seg{display:inline-flex;background:var(--soft);border-radius:10px;padding:3px}
+.seg button{border:0;background:transparent;color:var(--fg2);font:inherit;font-weight:600;font-size:13px;padding:6px 12px;border-radius:8px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--panel);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.dots{display:inline-flex;gap:2px}.dots i{width:8px;height:8px;border-radius:2px;display:block}
+.drop{position:absolute;top:calc(100% + 6px);left:0;width:330px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:10px;z-index:30}
+.drop input[type=search]{width:100%;border:1px solid var(--line);background:var(--soft);color:var(--fg);border-radius:8px;padding:7px 9px;font:inherit;font-size:13px;margin-bottom:6px}
+.drop .list{max-height:280px;overflow:auto;border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
+.drop label{display:flex;align-items:center;gap:7px;padding:5px 4px;border-radius:6px;font-size:13px;cursor:pointer}
+.drop label:hover{background:var(--soft)}.drop label .r{margin-left:auto;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.drop label .sw{width:10px;height:10px;border-radius:3px;flex:none}.drop label .nm{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drop .row{display:flex;justify-content:space-between;margin-top:8px;gap:6px}
+.note{font-size:12px;color:var(--muted)}
+.banner{display:flex;gap:10px;align-items:flex-start;font-size:12.5px;color:var(--fg2);background:var(--warn-bg);border-radius:10px;padding:9px 12px;margin:12px 0}
+.banner b{color:var(--warn)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:12px 0}
+.kpi{padding:12px 14px}.kpi .k{font-size:12px;font-weight:600;color:var(--muted)}.kpi .v{font-size:26px;font-weight:700;margin-top:2px}.kpi .s{font-size:12px;color:var(--muted)}
+.rolebar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--soft);margin:8px 0 6px}.rolebar i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--fg2)}.legend span{display:inline-flex;align-items:center;gap:5px}.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.card{padding:14px 16px;margin-top:14px}.card h2{font-size:16px;margin:0 0 2px}.card h2 span{font-size:13px;font-weight:400;color:var(--muted);margin-left:6px}
+.pcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:12px}
+.pc{border:1px solid var(--line);border-radius:12px;padding:12px;border-top:4px solid var(--c)}
+.pc .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.pc .hd b{font-size:15px}.pc .hd span{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc .big{display:flex;gap:16px;margin:6px 0}.pc .big div{display:flex;flex-direction:column}.pc .big b{font-size:20px}.pc .big small{color:var(--muted);font-size:11px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;border-radius:999px;padding:2px 8px;background:var(--soft);color:var(--fg2)}.chip i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.who{list-style:none;margin:6px 0 0;padding:0;font-size:12.5px}.who li{display:grid;grid-template-columns:1fr 54px 42px;gap:6px;align-items:center;padding:2px 0}
+.who li .bar2{height:6px;border-radius:3px;background:var(--soft);overflow:hidden}.who li .bar2 i{display:block;height:100%;background:var(--c)}
+.who li .h{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;font-size:11.5px}.who li.dim{opacity:.5}
+.who .more{color:var(--muted);font-size:12px;cursor:pointer;border:0;background:none;padding:2px 0;font:inherit}
+.scroll{overflow:auto;max-height:75vh;margin-top:12px;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:separate;border-spacing:0;font-size:13px;font-variant-numeric:tabular-nums;width:100%}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+thead th{position:sticky;top:0;background:var(--panel);z-index:3;font-size:12px;color:var(--muted);vertical-align:bottom;text-align:right}
+thead th.ph{border-top:4px solid var(--c);min-width:88px}
+thead th.ph b{display:block;color:var(--fg);font-size:13px}thead th.ph small{display:block;font-weight:400}
+th:first-child,td:first-child{position:sticky;left:0;background:var(--panel);z-index:2;text-align:left}
+th:nth-child(2),td:nth-child(2){text-align:left;border-right:1px solid var(--line)}
+thead th:first-child{z-index:4}
+td.n{text-align:right}td.cell{position:relative}
+td.cell.below{color:var(--muted)}td.cell.zero{color:color-mix(in srgb,var(--muted) 45%,transparent)}
+td.tot,th.tot{font-weight:800;border-left:2px solid var(--fg2)}td.oth,th.oth{color:var(--muted)}
+tr.grp td{background:var(--soft);font-weight:700;font-size:12px;color:var(--fg2);text-transform:uppercase;letter-spacing:.04em}
+tr.grp td:first-child{background:var(--soft);position:static}
+tfoot td{font-weight:800;background:var(--soft);border-top:2px solid var(--fg2);position:sticky;bottom:0;z-index:1}
+tfoot td:first-child{background:var(--soft);z-index:3}
+tfoot tr.hc td{bottom:31px}
+.person{display:flex;align-items:center;gap:8px}.av{width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;flex:none}
+select.role{padding:3px 6px;border-radius:8px;font-size:12px;max-width:150px}select.role.unset{color:var(--warn);border-color:var(--warn)}
+.multi{font-size:10px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:1px 6px;margin-left:4px}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12px;color:var(--muted);margin-top:10px}.key i{display:inline-block;width:22px;height:10px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+.foot{font-size:12px;color:var(--muted);margin-top:10px}
+.state{padding:40px;text-align:center;color:var(--fg2)}
+@media (max-width:760px){.kpis{grid-template-columns:1fr 1fr}.bar{position:static}}
+/* executive top: one-line filters, data-quality chip, headline figures, project ranking */
+.sub b{color:var(--fg)}
+.bar{flex-wrap:wrap}.btn.ghost{background:transparent}
+.rulesbox{left:auto;right:0;width:380px;font-size:13px}.rulesbox ul{margin:8px 0 0;padding-left:18px;color:var(--fg2);font-size:12.5px}.rulesbox li{margin:3px 0}
+.rulesbox .rl2{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;padding:0}
+.dq{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:12.5px;color:var(--fg2);margin:10px 2px 0}
+.dqchip{font-weight:700;color:var(--warn);background:var(--warn-bg);border-radius:999px;padding:3px 10px}.dq a{font-weight:600}.dq .note{margin-left:auto}
+.kpis.exec .kpi{padding:14px 16px}.kpis.exec .v{font-size:30px;letter-spacing:-.01em}.kpis.exec .v small{font-size:14px;font-weight:600;color:var(--muted)}
+.rb-h{display:flex;align-items:baseline;gap:10px;justify-content:space-between}
+.roles-band .rolebar{height:14px;margin:10px 0 8px}
+.plist{margin-top:10px;border-top:1px solid var(--line)}
+.pr{border-bottom:1px solid var(--line)}
+.prh{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:minmax(180px,2.2fr) minmax(150px,1.6fr) minmax(90px,1.1fr) 60px 82px minmax(150px,1.6fr) 18px;gap:14px;align-items:center;padding:10px 6px;cursor:pointer;border-radius:8px}
+.pr:not(.head) .prh:hover{background:var(--soft)}.prh:focus-visible{outline:2px solid var(--accent)}
+.pr.head .prh{cursor:default;padding-top:4px;padding-bottom:6px;font-size:11.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.pn{display:flex;align-items:center;gap:8px;min-width:0}.pn i{width:10px;height:10px;border-radius:3px;background:var(--c);flex:none}.pn b{white-space:nowrap}.pn span{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp{display:flex;align-items:center;gap:8px}.pp b{font-size:16px;min-width:20px;text-align:right}
+.avs{display:flex}.av.sm{width:22px;height:22px;font-size:9px;border:2px solid var(--panel);margin-left:-6px}.avs .av.sm:first-child{margin-left:0}.av.more{background:var(--soft);color:var(--fg2)}
+.prl{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--soft)}.prl i{display:block;height:100%}.prl em{font-style:normal;color:var(--muted);font-size:12px;line-height:10px}
+.pr.head .prl{background:none;height:auto;overflow:visible}
+.pf,.ph2{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.pf{font-weight:700}
+.ps{display:flex;align-items:center;gap:8px}.ps b{min-width:36px;text-align:right;font-variant-numeric:tabular-nums}
+.sbar{flex:1;height:8px;border-radius:4px;background:var(--soft);overflow:hidden}.sbar i{display:block;height:100%;background:var(--c)}
+.chev{color:var(--muted)}
+.prd{padding:4px 12px 14px 30px}
+.who2{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:4px 24px;font-size:13px}
+.who2 li{display:grid;grid-template-columns:22px minmax(120px,1fr) 110px 70px 56px 92px;gap:8px;align-items:center;padding:2px 0}.who2 li.dim{opacity:.45}
+.who2 .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.who2 .rl{font-size:11px;font-weight:600;color:var(--fg2);white-space:nowrap;display:inline-flex;align-items:center;gap:4px}.who2 .rl::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--r)}
+.who2 .bar2{height:6px;border-radius:3px;background:var(--soft);overflow:hidden}.who2 .bar2 i{display:block;height:100%;background:var(--c)}
+.who2 .h{text-align:right;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.linkb{all:unset;cursor:pointer;color:var(--accent);font-weight:600;font-size:13px;padding:10px 6px;display:block}
+@media (max-width:900px){.prh{grid-template-columns:1fr auto 60px 18px}.prh .prl,.prh .ph2,.prh .ps{display:none}.who2{grid-template-columns:1fr}.who2 li{grid-template-columns:22px 1fr 56px}.who2 .rl,.who2 .bar2,.who2 .h:last-child{display:none}.dq .note{margin-left:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Active Projects <span class="proto">Prototype</span></h1>
+      <div class="sub">Who is working on each active project? Hours from Tempo, by person and project · read-only</div>
+      <div class="asof" id="asof">Loading…</div>
+    </div>
+    <div class="grp"><a class="btn" href="./">← Team Time</a><button class="btn" id="xlsx" title="Excel workbook: summary, projects, people × projects (hours and %), roles">⇩ Excel</button><button class="btn" id="html" title="One HTML file: this report with its data, interactive and offline">⇩ HTML</button><button class="btn" id="theme">◐ Theme</button></div>
+  </header>
+  <div id="app"><div class="panel state">Loading the team’s hours…</div></div>
+</div>
+<script>
+(() => {
+  const ROLES = ['Eng', 'Tech Lead', 'Software Architect', 'QA', 'UX/UI', 'DevOps', 'Product Manager', 'Project Manager', 'Marketing', 'Unassigned'];
+  const RCOL = { 'Eng': '#2f6fde', 'Tech Lead': '#1f3f8f', 'Software Architect': '#8a5cd6', 'QA': '#1f9e8f', 'UX/UI': '#d4549a', 'DevOps': '#5c8a2e', 'Product Manager': '#e0702a', 'Project Manager': '#c99a06', 'Marketing': '#a35c2e', 'Unassigned': '#9aa4b2' };
+  const PCOL = ['#2f6fde', '#e0702a', '#1f9e8f', '#8a5cd6', '#c99a06', '#d4549a', '#2f8ab8', '#5c8a2e', '#a35c2e', '#5d6bc4'];
+  const AV = ['#3b6fd8', '#8a5cd6', '#1f9e8f', '#e08a1e', '#d1495b', '#5c8a2e', '#2f8ab8', '#b85c9e', '#7a6a2e', '#3f7d5c'];
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const $ = (s) => document.querySelector(s);
+  const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const pad = (n) => String(n).padStart(2, '0');
+  // an exported copy (Export ▸ HTML) carries its data, roles, view and day in <script id="ap-export">
+  const EXP = (() => { const el = document.getElementById('ap-export'); try { return el ? JSON.parse(el.textContent) : null; } catch (e) { return null; } })();
+  const now = new Date(), today = EXP ? EXP.today : `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  // people and projects outside this report: the people work for another company; the projects are not delivery work
+  const EXCLUDE_PEOPLE = ['Artem Galeev', 'Niassan Beyzaie'];
+  const EXCLUDE_PROJECTS = ['GOP', 'PAKG'];
+  const monthStart = (k) => { const d = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1 - k, 1)); return d.toISOString().slice(0, 10); };
+  const dd = (s) => `${MON[+s.slice(5, 7) - 1]} ${+s.slice(8, 10)}, ${s.slice(0, 4)}`;
+  const h1 = (m) => (m / 60).toLocaleString('en-US', { maximumFractionDigits: 1 });
+  const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
+
+  // roles: kept in this browser for the prototype
+  const RKEY = 'active-projects-roles';
+  let roles = {}; try { roles = EXP ? EXP.roles || {} : JSON.parse(localStorage.getItem(RKEY) || '{}'); } catch (e) { roles = {}; }
+  const roleOf = (n) => (ROLES.includes(roles[n]) ? roles[n] : 'Unassigned');
+  const saveRoles = () => { if (EXP) return; try { localStorage.setItem(RKEY, JSON.stringify(roles)); } catch (e) { /* storage unavailable */ } };
+
+  const PRESETS = [
+    { v: '1m', l: 'This month', a: () => monthStart(0) },
+    { v: '3m', l: 'Last 3 months', a: () => monthStart(2) },
+    { v: '6m', l: 'Last 6 months', a: () => monthStart(5) },
+    { v: '12m', l: 'Last 12 months', a: () => monthStart(11) },
+    { v: 'dates', l: 'Dates…' },
+  ];
+  const S = { period: '3m', from: monthStart(2), to: today, unit: 'h', minH: 8, projects: null, people: null, roles: null, group: true, open: null, more: {}, exp: new Set(), small: false, rules: false };
+
+  let D = null, LAST = null;
+  // the data, without the excluded people and projects (they never reach a figure, a filter or an export)
+  function use(snap) {
+    const out = new Set(snap.people.map(([n], i) => (EXCLUDE_PEOPLE.includes(n) ? i : -1)).filter((i) => i >= 0));
+    D = { snap, names: snap.names || {}, people: snap.people.map(([n, a], i) => ({ i, name: n, active: !!a && !out.has(i), color: AV[i % AV.length] })),
+      logs: snap.logs.map(([date, p, key, min]) => ({ date, p, key, min, proj: key.startsWith('#') ? '?' : key.split('-')[0] })).filter((l) => !out.has(l.p) && !EXCLUDE_PROJECTS.includes(l.proj)) };
+    $('#asof').innerHTML = EXP ? `<b>Offline copy</b> exported ${new Date(EXP.exportedAt).toLocaleString()} · data synced ${new Date(snap.asOf).toLocaleString()} · it does not update`
+      : `Data synced ${new Date(snap.asOf).toLocaleString()} · every project in Tempo · Won’t Do and duplicates left out`;
+    if (EXP) { Object.assign(S, EXP.view || {}); S.exp = new Set(S.exp || []); const tt = document.querySelector('a[href="./"]'); if (tt) tt.remove(); }
+    draw();
+  }
+  if (EXP) use(EXP.snap);
+  else fetch(new URL('team-time/data', location.href)).then((r) => { if (!r.ok) throw new Error(r.status === 404 ? 'No data yet: sync from Tempo on the Team Time page first.' : 'HTTP ' + r.status); return r.json(); })
+    .then(use).catch((e) => { $('#app').innerHTML = `<div class="panel state">${esc(e.message)}</div>`; });
+
+  function range() {
+    if (S.period === 'dates') return { a: S.from <= S.to ? S.from : S.to, b: S.from <= S.to ? S.to : S.from };
+    const p = PRESETS.find((x) => x.v === S.period); return { a: p.a(), b: today };
+  }
+
+  // the model: active projects and members in the range, minutes per person and project
+  function model() {
+    const { a, b } = range(), m = new Map(), tot = new Map(), ptot = new Map();
+    D.logs.forEach((l) => {
+      if (l.date < a || l.date > b || l.proj === '?') return;
+      const k = l.p + '|' + l.proj; m.set(k, (m.get(k) || 0) + l.min);
+      tot.set(l.p, (tot.get(l.p) || 0) + l.min); ptot.set(l.proj, (ptot.get(l.proj) || 0) + l.min);
+    });
+    // active projects: hours in the period, most first (a project counts with at least 1 h)
+    const active = [...ptot].filter(([, v]) => v >= 60).sort((x, y) => y[1] - x[1]).map(([k], i) => ({ key: k, name: D.names[k] || k, color: i < PCOL.length ? PCOL[i] : '#8c97a8', min: ptot.get(k) }));
+    // active members: active in Jira, with hours in the period
+    const members = D.people.filter((p) => p.active && tot.get(p.i) > 0);
+    return { a, b, m, tot, active, members, cell: (pi, k) => m.get(pi + '|' + k) || 0 };
+  }
+
+  function draw() {
+    const M = model(), { a, b } = M;
+    const sel = M.active.filter((p) => !S.projects || S.projects.includes(p.key));
+    const selKeys = new Set(sel.map((p) => p.key)), minM = S.minH * 60;
+    const works = (pi, k) => M.cell(pi, k) > 0 && M.cell(pi, k) >= minM;
+    // rows: active members with hours on a selected project, narrowed by people and roles
+    let rows = M.members.filter((p) => sel.some((x) => M.cell(p.i, x.key) > 0))
+      .filter((p) => !S.people || S.people.includes(p.name)).filter((p) => !S.roles || S.roles.includes(roleOf(p.name)));
+    const selMin = (p) => sel.reduce((t, x) => t + M.cell(p.i, x.key), 0);
+    rows.sort((x, y) => (S.group ? ROLES.indexOf(roleOf(x.name)) - ROLES.indexOf(roleOf(y.name)) : 0) || selMin(y) - selMin(x) || x.name.localeCompare(y.name));
+    const working = rows.filter((p) => sel.some((x) => works(p.i, x.key)));
+    const onMany = working.filter((p) => sel.filter((x) => works(p.i, x.key)).length > 1);
+    const roleCount = (list) => { const c = {}; list.forEach((p) => { const r = roleOf(p.name); c[r] = (c[r] || 0) + 1; }); return ROLES.filter((r) => c[r]).map((r) => [r, c[r]]); };
+    const allRoles = roleCount(working), unassigned = rows.filter((p) => roleOf(p.name) === 'Unassigned').length;
+    const totalSel = rows.reduce((t, p) => t + selMin(p), 0);
+    const pct = (v, w) => (w ? Math.round((100 * v) / w) : 0);
+    const others = M.active.length > sel.length;
+
+    const optP = PRESETS.map((x) => `<option value="${x.v}"${x.v === S.period ? ' selected' : ''}>${x.l}</option>`).join('');
+    // effort in full-time people: hours ÷ the hours one person works in the period (8 h a weekday, up to today)
+    let wdays = 0;
+    for (let t = Date.parse(a + 'T00:00:00Z'); t <= Date.parse((b > today ? today : b) + 'T00:00:00Z'); t += 864e5) { const g = new Date(t).getUTCDay(); if (g && g !== 6) wdays++; }
+    const fte = (m) => (wdays ? m / (wdays * 480) : 0), f1 = (v) => v.toLocaleString('en-US', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+    // the projects, ranked by hours: headcount, role mix, FTE, share; small ones (one person and under 5% of the hours) folded
+    const proj = sel.map((x) => {
+      const ppl = rows.filter((p) => M.cell(p.i, x.key) > 0).sort((p, q) => M.cell(q.i, x.key) - M.cell(p.i, x.key));
+      const w = ppl.filter((p) => works(p.i, x.key)), min = ppl.reduce((t, p) => t + M.cell(p.i, x.key), 0);
+      return { x, ppl, w, min, roles: roleCount(w) };
+    }).filter((r) => r.min > 0).sort((p, q) => q.min - p.min);
+    const big = proj.filter((r) => r.w.length >= 2 || pct(r.min, totalSel) >= 5), small = proj.filter((r) => !big.includes(r));
+    const topMin = proj.length ? proj[0].min : 1, ft = fte(totalSel);
+    LAST = { a, b, M, sel, rows, proj, working, onMany, allRoles, totalSel, ft, wdays, fte, works, selMin, others };
+    const avatars = (list) => list.slice(0, 6).map((p) => `<span class="av sm" style="background:${p.color}" title="${esc(p.name)} · ${esc(roleOf(p.name))}">${esc(initials(p.name))}</span>`).join('') + (list.length > 6 ? `<span class="av sm more">+${list.length - 6}</span>` : '');
+    const projRow = (r) => {
+      const open = S.exp.has(r.x.key), sh = pct(r.min, totalSel);
+      return `<div class="pr${open ? ' open' : ''}" style="--c:${r.x.color}">
+        <button class="prh" data-exp="${esc(r.x.key)}" aria-expanded="${open}">
+          <span class="pn"><i></i><b>${esc(r.x.key)}</b><span>${esc(r.x.name)}</span></span>
+          <span class="pp"><b>${r.w.length}</b><span class="avs">${avatars(r.w.length ? r.w : r.ppl)}</span></span>
+          <span class="prl" title="${esc(r.roles.map(([k, n]) => `${k} ${n}`).join(' · ') || 'nobody above the threshold')}">${r.roles.map(([k, n]) => `<i style="flex:${n};background:${RCOL[k]}"></i>`).join('') || '<em>—</em>'}</span>
+          <span class="pf">${f1(fte(r.min))}</span>
+          <span class="ph2">${h1(r.min)} h</span>
+          <span class="ps"><span class="sbar"><i style="width:${(100 * r.min) / topMin}%"></i></span><b>${sh < 1 && r.min ? '<1' : sh}%</b></span>
+          <span class="chev">${open ? '▾' : '▸'}</span>
+        </button>
+        ${open ? `<div class="prd">${r.roles.length ? `<div class="chips">${r.roles.map(([k, n]) => `<span class="chip"><i style="background:${RCOL[k]}"></i>${esc(k)} ${n}</span>`).join('')}</div>` : ''}
+          <ul class="who2">${r.ppl.map((p) => { const v = M.cell(p.i, r.x.key), t = M.tot.get(p.i) || 0; return `<li class="${works(p.i, r.x.key) ? '' : 'dim'}"><span class="av sm" style="background:${p.color}">${esc(initials(p.name))}</span><span class="nm">${esc(p.name)}</span><span class="rl" style="--r:${RCOL[roleOf(p.name)]}">${esc(roleOf(p.name))}</span><span class="bar2"><i style="width:${(100 * v) / (M.cell(r.ppl[0].i, r.x.key) || 1)}%"></i></span><span class="h">${h1(v)} h</span><span class="h">${pct(v, t)}% of their time</span></li>`; }).join('')}</ul>
+          ${r.ppl.length > r.w.length ? `<div class="note">Greyed: under ${S.minH} h on ${esc(r.x.key)}, not counted in its ${r.w.length} people.</div>` : ''}</div>` : ''}
+      </div>`;
+    };
+
+    $('.sub').innerHTML = `Who is working on each active project · <b>${dd(a)} – ${dd(b)}</b>`;
+    $('#app').innerHTML = `
+      <div class="panel bar" role="region" aria-label="Filters">
+        <div class="grp"><span class="lbl">Period</span><select id="period" aria-label="Period">${optP}</select>
+          ${S.period === 'dates' ? `<input type="date" id="from" value="${a}" max="${today}"><span class="lbl">to</span><input type="date" id="to" value="${b}" max="${today}">` : ''}</div>
+        <div class="grp" id="f-proj"></div><div class="grp" id="f-ppl"></div><div class="grp" id="f-role"></div>
+        <div class="grp"><span class="seg" id="unit" aria-label="Show"><button data-v="h" aria-pressed="${S.unit === 'h'}">Hours</button><button data-v="pct" aria-pressed="${S.unit === 'pct'}">% of time</button></span></div>
+        <div class="grp rules"><button class="btn ghost" id="rules" aria-expanded="${S.rules}">⚙ Rules</button>
+          ${S.rules ? `<div class="drop rulesbox" id="rulesbox"><b>How this report counts</b>
+            <label class="rl2">Counts as working on a project from <input type="number" id="minH" min="0" max="200" value="${S.minH}"> h in the period</label>
+            <ul><li><b>Active project</b>: at least 1 h logged in the period.</li><li><b>Active member</b>: active in Jira, with hours in the period.</li><li><b>FTE</b>: hours ÷ ${wdays} working days × 8 h (one full-time person in the period).</li><li><b>% of time</b>: hours on the project ÷ all the person’s hours in the period, every project.</li><li>Hours: exact Tempo worklogs, Won’t Do and duplicate tickets left out.</li><li><b>Left out of this report</b>: ${EXCLUDE_PEOPLE.join(', ')} (another company); projects ${EXCLUDE_PROJECTS.map((k) => `${k}${D.names[k] ? ' · ' + esc(D.names[k]) : ''}`).join(', ')}.</li></ul></div>` : ''}</div>
+      </div>
+
+      ${unassigned ? `<div class="dq"><span class="dqchip">⚠ ${unassigned} ${unassigned === 1 ? 'person has' : 'people have'} no role</span><span>the role figures are incomplete until they do.</span><a href="#matrix">Set roles ↓</a><span class="note">Prototype: roles are kept in this browser.</span></div>` : ''}
+
+      <div class="kpis exec">
+        <div class="panel kpi"><div class="k">Active projects</div><div class="v">${proj.length}${others ? `<small> of ${M.active.length}</small>` : ''}</div><div class="s">${big.length} with 2+ people or 5%+ of the hours</div></div>
+        <div class="panel kpi"><div class="k">People</div><div class="v">${working.length}</div><div class="s">working on them (${S.minH} h or more)</div></div>
+        <div class="panel kpi"><div class="k">Effort</div><div class="v">${f1(ft)} <small>FTE</small></div><div class="s">${h1(totalSel)} h · ${wdays} working days</div></div>
+        <div class="panel kpi"><div class="k">Shared across projects</div><div class="v">${onMany.length} <small>${working.length ? pct(onMany.length, working.length) + '%' : ''}</small></div><div class="s">people on two or more projects</div></div>
+      </div>
+
+      <div class="panel card roles-band">
+        <div class="rb-h"><h2>People by role</h2><span class="note">${working.length} people</span></div>
+        <div class="rolebar">${allRoles.map(([r, n]) => `<i style="width:${(100 * n) / (working.length || 1)}%;background:${RCOL[r]}" title="${esc(r)}: ${n}"></i>`).join('')}</div>
+        <div class="legend">${allRoles.map(([r, n]) => `<span><i style="background:${RCOL[r]}"></i>${esc(r)} <b>${n}</b></span>`).join('') || '<span>Nobody above the threshold.</span>'}</div>
+      </div>
+
+      <div class="panel card">
+        <div class="rb-h"><h2>Who is working on each project</h2><span class="note">most effort first · click a project for its people</span></div>
+        <div class="plist">
+          <div class="pr head"><div class="prh"><span class="pn">Project</span><span class="pp">People</span><span class="prl">Roles</span><span class="pf">FTE</span><span class="ph2">Hours</span><span class="ps">Share of effort</span><span class="chev"></span></div></div>
+          ${big.map(projRow).join('')}
+          ${small.length ? (S.small ? small.map(projRow).join('') + `<button class="linkb" id="small">▴ Hide the ${small.length} smaller projects</button>` : `<button class="linkb" id="small">▸ ${small.length} smaller projects (${small.map((r) => r.x.key).join(', ')}) · ${h1(small.reduce((t, r) => t + r.min, 0))} h</button>`) : ''}
+          ${!proj.length ? '<div class="note">No active project selected.</div>' : ''}
+        </div>
+      </div>
+
+      <div class="panel card" id="matrix">
+        <h2>People × projects <span>${S.unit === 'h' ? 'hours logged' : '% of each person’s time (every project)'} · ${dd(a)} – ${dd(b)}</span></h2>
+        <div class="grp" style="margin-top:6px"><label class="lbl"><input type="checkbox" id="group" ${S.group ? 'checked' : ''}> Group by role</label></div>
+        <div class="scroll"><table>
+          <thead><tr><th>Team member</th><th>Role</th>
+            ${sel.map((x) => `<th class="ph" style="--c:${x.color}" title="${esc(x.key)} · ${esc(x.name)}"><b>${esc(x.key)}</b><small>${rows.filter((p) => works(p.i, x.key)).length} people</small></th>`).join('')}
+            ${others ? '<th class="oth" title="Every active project not selected">Other<br>projects</th>' : ''}<th class="tot">${S.unit === 'h' ? 'Total' : 'On selected'}</th></tr></thead>
+          <tbody>${(() => {
+            let out = '', last = null;
+            rows.forEach((p) => {
+              const r = roleOf(p.name), t = M.tot.get(p.i) || 0, sm = selMin(p), nProj = sel.filter((x) => works(p.i, x.key)).length;
+              if (S.group && r !== last) { const n = rows.filter((q) => roleOf(q.name) === r).length; out += `<tr class="grp"><td colspan="${3 + sel.length + (others ? 1 : 0)}">${esc(r)} · ${n}</td></tr>`; last = r; }
+              out += `<tr><td><div class="person"><span class="av" style="background:${p.color}">${esc(initials(p.name))}</span>${esc(p.name)}${nProj > 1 ? `<span class="multi" title="Working on ${nProj} of the selected projects">${nProj} projects</span>` : ''}</div></td>
+                <td><select class="role${r === 'Unassigned' ? ' unset' : ''}" data-who="${esc(p.name)}" aria-label="Role of ${esc(p.name)}">${ROLES.map((x) => `<option${x === r ? ' selected' : ''}>${x}</option>`).join('')}</select></td>
+                ${sel.map((x) => { const v = M.cell(p.i, x.key), sh = t ? v / t : 0, cls = !v ? 'zero' : v < minM ? 'below' : '';
+                  return `<td class="n cell ${cls}" style="${v >= minM && v ? `background:color-mix(in srgb, ${x.color} ${Math.round(8 + 50 * sh)}%, var(--panel))` : ''}" title="${esc(p.name)} · ${esc(x.key)}: ${h1(v)} h · ${pct(v, t)}% of their time${v && v < minM ? ' · below the threshold' : ''}">${!v ? '–' : S.unit === 'h' ? h1(v) : pct(v, t) + '%'}</td>`; }).join('')}
+                ${others ? `<td class="n oth">${t - sm ? (S.unit === 'h' ? h1(t - sm) : pct(t - sm, t) + '%') : '–'}</td>` : ''}
+                <td class="n tot">${S.unit === 'h' ? h1(sm) : pct(sm, t) + '%'}</td></tr>`;
+            });
+            return out || `<tr><td colspan="${3 + sel.length + (others ? 1 : 0)}" class="state">No one matches the filters.</td></tr>`;
+          })()}</tbody>
+          <tfoot>
+            <tr class="hc"><td>Headcount</td><td>${working.length} people</td>${sel.map((x) => `<td class="n">${rows.filter((p) => works(p.i, x.key)).length}</td>`).join('')}${others ? '<td></td>' : ''}<td class="n tot">${working.length}</td></tr>
+            <tr><td>Total</td><td></td>${sel.map((x) => { const v = rows.reduce((t, p) => t + M.cell(p.i, x.key), 0); return `<td class="n">${S.unit === 'h' ? h1(v) : pct(v, totalSel) + '%'}</td>`; }).join('')}${others ? `<td class="n oth">${S.unit === 'h' ? h1(rows.reduce((t, p) => t + (M.tot.get(p.i) || 0) - selMin(p), 0)) : ''}</td>` : ''}<td class="n tot">${S.unit === 'h' ? h1(totalSel) : '100%'}</td></tr>
+          </tfoot>
+        </table></div>
+        <div class="key"><span><i style="background:color-mix(in srgb,var(--accent) 55%,var(--panel))"></i>darker: a bigger share of the person’s time</span><span><i style="background:var(--soft)"></i>grey number: below ${S.minH} h, not counted in the headcount</span><span><span class="multi">2 projects</span> working on more than one of the selected projects</span></div>
+        <div class="foot">${S.unit === 'pct' ? '% of their time: hours on the project ÷ all the hours the person logged in the period, in every project, so a row with “Other projects” adds up to 100%. Total row: each project’s share of the hours shown.' : 'Hours: exact hours logged in Tempo, worklogs on Won’t Do and duplicate tickets left out.'} Former members (inactive in Jira) are not shown.</div>
+      </div>`;
+
+    // events
+    $('#period').onchange = (e) => { S.period = e.target.value; if (S.period === 'dates') { S.from = a; S.to = b; } draw(); };
+    if ($('#from')) { $('#from').onchange = (e) => { S.from = e.target.value || S.from; draw(); }; $('#to').onchange = (e) => { S.to = e.target.value || S.to; draw(); }; }
+    $('#unit').onclick = (e) => { const bt = e.target.closest('button'); if (bt) { S.unit = bt.dataset.v; draw(); } };
+    if ($('#minH')) $('#minH').onchange = (e) => { S.minH = Math.max(0, +e.target.value || 0); draw(); };
+    $('#rules').onclick = (e) => { e.stopPropagation(); S.rules = !S.rules; S.open = null; draw(); };
+    if ($('#rulesbox')) $('#rulesbox').onclick = (e) => e.stopPropagation();
+    document.querySelectorAll('[data-exp]').forEach((el) => { el.onclick = () => { const k = el.dataset.exp; S.exp.has(k) ? S.exp.delete(k) : S.exp.add(k); draw(); }; });
+    if ($('#small')) $('#small').onclick = () => { S.small = !S.small; draw(); };
+    $('#group').onchange = (e) => { S.group = e.target.checked; draw(); };
+    document.querySelectorAll('select.role').forEach((el) => { el.onchange = () => { roles[el.dataset.who] = el.value; saveRoles(); draw(); }; });
+    document.querySelectorAll('[data-more]').forEach((el) => { el.onclick = () => { S.more[el.dataset.more] = true; draw(); }; });
+    multi('#f-proj', 'Projects', 'projects', M.active.map((x) => ({ v: x.key, l: x.key, nm: x.name, sw: x.color, r: h1(x.min) + ' h' })), (o) => `<span class="dots">${o.filter((x) => !S.projects || S.projects.includes(x.v)).slice(0, 5).map((x) => `<i style="background:${x.sw}"></i>`).join('')}</span>`);
+    multi('#f-ppl', 'People', 'people', M.members.filter((p) => sel.some((x) => M.cell(p.i, x.key) > 0)).sort((x, y) => x.name.localeCompare(y.name)).map((p) => ({ v: p.name, l: p.name, nm: roleOf(p.name), r: h1(selMin(p)) + ' h' })));
+    multi('#f-role', 'Roles', 'roles', ROLES.map((r) => ({ v: r, l: r, sw: RCOL[r], r: String(rows.length ? M.members.filter((p) => roleOf(p.name) === r && sel.some((x) => M.cell(p.i, x.key) > 0)).length : 0) })));
+  }
+
+  // an Excel-style filter: search, (Select all), boxes, Clear / OK; null = everything
+  function multi(host, label, key, opts, lead) {
+    const el = $(host), chosen = opts.filter((o) => !S[key] || S[key].includes(o.v));
+    const txt = chosen.length === opts.length ? `All (${opts.length})` : chosen.length <= 2 ? chosen.map((o) => o.l).join(', ') || 'None' : `${chosen.length} ${label.toLowerCase()}`;
+    el.innerHTML = `<span class="lbl">${label}</span><button class="btn" aria-expanded="${S.open === key}">${lead ? lead(opts) : ''}<span>${esc(txt)}</span><span>▾</span></button>`;
+    el.querySelector('button').onclick = (e) => { e.stopPropagation(); S.open = S.open === key ? null : key; S.draft = new Set(chosen.map((o) => o.v)); S.q = ''; draw(); };
+    if (S.open !== key) return;
+    const d = document.createElement('div'); d.className = 'drop'; d.onclick = (e) => e.stopPropagation(); el.appendChild(d);
+    const paint = () => {
+      const shown = opts.filter((o) => `${o.l} ${o.nm || ''}`.toLowerCase().includes(S.q.toLowerCase()));
+      d.innerHTML = `<input type="search" placeholder="Search ${label.toLowerCase()}" value="${esc(S.q)}">
+        <label><input type="checkbox" data-all ${shown.length && shown.every((o) => S.draft.has(o.v)) ? 'checked' : ''}> <b>(Select all)</b></label>
+        <div class="list">${shown.map((o) => `<label><input type="checkbox" data-v="${esc(o.v)}" ${S.draft.has(o.v) ? 'checked' : ''}>${o.sw ? `<i class="sw" style="background:${o.sw}"></i>` : ''}<b>${esc(o.l)}</b>${o.nm ? `<span class="nm">${esc(o.nm)}</span>` : ''}<span class="r">${esc(o.r || '')}</span></label>`).join('')}</div>
+        <div class="row"><button class="btn" data-clear>Clear</button><button class="btn primary" data-ok>OK</button></div>`;
+      const q = d.querySelector('input[type=search]'); q.focus(); q.setSelectionRange(q.value.length, q.value.length);
+      q.oninput = () => { S.q = q.value; paint(); };
+      d.querySelector('[data-all]').onchange = (e) => { shown.forEach((o) => (e.target.checked ? S.draft.add(o.v) : S.draft.delete(o.v))); paint(); };
+      d.querySelectorAll('[data-v]').forEach((c) => { c.onchange = () => { c.checked ? S.draft.add(c.dataset.v) : S.draft.delete(c.dataset.v); paint(); }; });
+      d.querySelector('[data-clear]').onclick = () => { S.draft.clear(); paint(); };
+      d.querySelector('[data-ok]').onclick = () => { S[key] = S.draft.size === opts.length || !S.draft.size ? null : [...S.draft]; S.open = null; draw(); };
+    };
+    paint();
+  }
+  document.addEventListener('click', () => { if (S.open || S.rules) { S.open = null; S.rules = false; draw(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.open) { S.open = null; draw(); } });
+  // ---------- Export ▸ Excel: a real .xlsx (Office Open XML, zipped here: no library) ----------
+  const xmlEsc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const colName = (n) => { let s = ''; for (n++; n; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
+  // a cell: a number, a string, or { v, s } with a style (1 bold, 2 0.0, 3 0%, 4 bold 0.0, 5 bold 0%)
+  function sheetXml(rows, widths) {
+    const cell = (c, r, i) => {
+      const ref = colName(i) + (r + 1), o = c && typeof c === 'object' ? c : { v: c }, st = o.s ? ` s="${o.s}"` : '';
+      if (o.v === null || o.v === undefined || o.v === '') return o.s ? `<c r="${ref}"${st}/>` : '';
+      return typeof o.v === 'number' ? `<c r="${ref}"${st}><v>${o.v}</v></c>` : `<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${xmlEsc(o.v)}</t></is></c>`;
+    };
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
+      + (widths ? `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>` : '')
+      + `<sheetData>${rows.map((r, ri) => `<row r="${ri + 1}">${r.map((c, ci) => cell(c, ri, ci)).join('')}</row>`).join('')}</sheetData></worksheet>`;
+  }
+  const CRC = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  function zip(files) {   // stored (no compression): what Excel needs, nothing more
+    const enc = new TextEncoder(), parts = [], cen = [];
+    let off = 0;
+    const u16 = (v) => [v & 255, (v >>> 8) & 255], u32 = (v) => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+    files.forEach(([name, text]) => {
+      const nm = enc.encode(name), data = enc.encode(text), crc = crc32(data);
+      const head = [...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nm.length), ...u16(0)];
+      parts.push(new Uint8Array(head), nm, data);
+      cen.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nm.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nm);
+      off += head.length + nm.length + data.length;
+    });
+    const cenLen = cen.reduce((t, p) => t + p.length, 0);
+    return new Blob([...parts, ...cen, new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cenLen), ...u32(off), ...u16(0)])],
+      { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+  function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); }
+  function exportXlsx() {
+    if (!LAST) return;
+    const L = LAST, { M } = L, B = (v) => ({ v, s: 1 }), N = (m) => ({ v: Math.round(m / 6) / 10, s: 2 }), P = (v, w) => ({ v: w ? Math.round((1000 * v) / w) / 1000 : 0, s: 3 });
+    const F = (m) => ({ v: Math.round(L.fte(m) * 10) / 10, s: 2 }), period = `${dd(L.a)} – ${dd(L.b)}`;
+    const summary = [[B('Active Projects')], ['Who is working on each active project'], ['Period', period], ['Data synced', new Date(D.snap.asOf).toLocaleString()], [],
+      [B('Figure'), B('Value'), B('Note')],
+      ['Active projects', L.proj.length, L.others ? `of ${M.active.length} (filtered)` : ''], ['People', L.working.length, `working on them (${S.minH} h or more)`],
+      ['Effort (FTE)', F(L.totalSel), `${Math.round(L.totalSel / 6) / 10} h ÷ ${L.wdays} working days × 8 h`], ['Hours', N(L.totalSel), 'exact Tempo worklogs'],
+      ['Shared across projects', L.onMany.length, 'people on two or more projects'], [],
+      [B('Rules')], ['Counts as working on a project from', S.minH, 'hours in the period'], ['Active project', 'at least 1 h logged in the period'], ['Active member', 'active in Jira, with hours in the period'],
+      ['% of time', 'hours on the project ÷ all the person’s hours in the period, every project'], ['Left out', `${EXCLUDE_PEOPLE.join(', ')} (another company); projects ${EXCLUDE_PROJECTS.join(', ')}; Won’t Do and duplicate tickets`],
+      ['Filters', `Projects: ${S.projects ? S.projects.join(', ') : 'all'} · People: ${S.people ? S.people.length : 'all'} · Roles: ${S.roles ? S.roles.join(', ') : 'all'}`]];
+    const projects = [[B('Project'), B('Name'), B('People'), B('Roles'), B('FTE'), B('Hours'), B('Share of effort')]].concat(L.proj.map((r) => [r.x.key, r.x.name, r.w.length, r.roles.map(([k, n]) => `${k} ${n}`).join(', '), F(r.min), N(r.min), P(r.min, L.totalSel)]))
+      .concat([[B('Total'), '', { v: L.working.length, s: 1 }, '', { v: Math.round(L.ft * 10) / 10, s: 4 }, { v: Math.round(L.totalSel / 6) / 10, s: 4 }, { v: 1, s: 5 }]]);
+    const head = [B('Team member'), B('Role')].concat(L.sel.map((x) => B(x.key)), L.others ? [B('Other projects')] : [], [B('Total on selected')]);
+    const matrix = (pct) => [head].concat(L.rows.map((p) => {
+      const t = M.tot.get(p.i) || 0, sm = L.selMin(p);
+      return [p.name, roleOf(p.name)].concat(L.sel.map((x) => { const v = M.cell(p.i, x.key); return v ? (pct ? P(v, t) : N(v)) : ''; }), L.others ? [pct ? P(t - sm, t) : N(t - sm)] : [], [pct ? P(sm, t) : N(sm)]);
+    })).concat([[B('Headcount'), ''].concat(L.sel.map((x) => ({ v: L.rows.filter((p) => L.works(p.i, x.key)).length, s: 1 })), L.others ? [''] : [], [{ v: L.working.length, s: 1 }]),
+      [B('Total'), ''].concat(L.sel.map((x) => { const v = L.rows.reduce((t, p) => t + M.cell(p.i, x.key), 0); return pct ? { v: L.totalSel ? Math.round((1000 * v) / L.totalSel) / 1000 : 0, s: 5 } : { v: Math.round(v / 6) / 10, s: 4 }; }), L.others ? [''] : [], [pct ? { v: 1, s: 5 } : { v: Math.round(L.totalSel / 6) / 10, s: 4 }])]);
+    const roleRows = [[B('Role'), B('People'), B('Share')]].concat(L.allRoles.map(([r, n]) => [r, n, P(n, L.working.length)]))
+      .concat([[], [B('Team member'), B('Role'), B('Projects (from the threshold)')]], L.rows.map((p) => [p.name, roleOf(p.name), L.sel.filter((x) => L.works(p.i, x.key)).map((x) => x.key).join(', ')]));
+    const sheets = [['Summary', summary, [34, 40, 60]], ['Projects', projects, [12, 30, 9, 40, 9, 11, 15]], ['People x projects (h)', matrix(false), [28, 18].concat(L.sel.map(() => 10), [14, 16])],
+      ['People x projects (%)', matrix(true), [28, 18].concat(L.sel.map(() => 10), [14, 16])], ['Roles', roleRows, [28, 18, 40]]];
+    const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.0"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="6"><xf/><xf fontId="1" applyFont="1"/><xf numFmtId="164" applyNumberFormat="1"/><xf numFmtId="9" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" applyNumberFormat="1" applyFont="1"/><xf numFmtId="9" fontId="1" applyNumberFormat="1" applyFont="1"/></cellXfs></styleSheet>`;
+    const files = [['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((x, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+      ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+      ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((x, i) => `<sheet name="${xmlEsc(x[0])}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`],
+      ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((x, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+      ['xl/styles.xml', styles]].concat(sheets.map((x, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(x[1], x[2])]));
+    download(zip(files), `active-projects_${L.a}_to_${L.b}.xlsx`);
+  }
+
+  // ---------- Export ▸ HTML: this page with its data, roles, view and day inside: interactive and offline ----------
+  async function exportHtml() {
+    const tpl = EXP ? '<!doctype html>\n' + document.documentElement.outerHTML.replace(/<script id="ap-export"[\s\S]*?<\/script>/, '') : await (await fetch(location.href.split('#')[0])).text();
+    const s0 = D.snap, keep = new Set(D.logs.map((l) => l.p));
+    // only what the report reads: the people and worklogs left after the exclusions, no descriptions or ticket details
+    const snap = { asOf: s0.asOf, names: Object.fromEntries(Object.entries(s0.names || {}).filter(([k]) => !EXCLUDE_PROJECTS.includes(k))),
+      people: s0.people.map(([n, a], i) => (keep.has(i) ? [n, a] : ['', 0])), logs: D.logs.map((l) => [l.date, l.p, l.key, l.min]) };
+    const view = { period: S.period, from: S.from, to: S.to, unit: S.unit, minH: S.minH, projects: S.projects, people: S.people, roles: S.roles, group: S.group, small: S.small, exp: [...S.exp] };
+    const payload = JSON.stringify({ snap, roles, view, today, exportedAt: new Date().toISOString() }).replace(/</g, '\\u003c');
+    const html = tpl.replace(/<head>/i, () => `<head><script id="ap-export" type="application/json">${payload}<\/script>`);
+    download(new Blob([html], { type: 'text/html' }), `active-projects_${LAST.a}_to_${LAST.b}.html`);
+  }
+  $('#xlsx').onclick = () => { try { exportXlsx(); } catch (e) { alert('Excel export failed: ' + e.message); } };
+  $('#html').onclick = () => { exportHtml().catch((e) => alert('HTML export failed: ' + e.message)); };
+
+  $('#theme').onclick = () => { const r = document.documentElement, dark = r.dataset.theme === 'dark' || (!r.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches); r.dataset.theme = dark ? 'light' : 'dark'; };
+})();
+</script>
+</body>
+</html>

@@ -9,6 +9,8 @@ export type State = {
   to: string;
   ym: string;
   people: string[] | null; // null = everyone shown
+  projects: string[] | null; // null = the team's projects (snapshot.projects)
+  hrows: 'people' | 'projects'; // Hours: a row per person (project lines under it) or per project (people under it)
   former: boolean;
   teamOnly: boolean;
   cmp: boolean;
@@ -31,7 +33,7 @@ export const rememberForecast = (on: boolean) => { try { localStorage.setItem(FC
 
 export function initialState(today: string): State {
   return {
-    view: 'hours', period: 'months', from: today.slice(0, 8) + '01', to: today, ym: today.slice(0, 7), people: null, former: false,
+    view: 'hours', period: 'months', from: today.slice(0, 8) + '01', to: today, ym: today.slice(0, 7), people: null, projects: null, hrows: 'people', former: false,
     teamOnly: false, cmp: true, tgran: 'auto', group: 'person', sortT: { k: 'name', d: 1 }, sortH: { k: 'name', d: 1 }, hcols: 'week', format: 'dec',
     forecast: storedForecast(), lperiod: '4w', lfrom: '', lto: '', release: '',
   };
@@ -55,6 +57,8 @@ export function fromHash(hash: string, today: string): State {
   if (g('to')) s.to = g('to')!;
   if (g('ym')) s.ym = g('ym')!;
   if (g('people')) s.people = g('people')!.split(',');
+  if (g('proj')) s.projects = g('proj')!.split(',');
+  if (g('rows') === 'projects') s.hrows = 'projects';
   s.former = g('former') === '1';
   s.teamOnly = g('team') === '1';
   s.cmp = g('compare') !== 'off';
@@ -78,6 +82,8 @@ export function toHash(s: State) {
   if (s.period === 'custom') { h.set('from', s.from); h.set('to', s.to); }
   if (s.period === 'month') h.set('ym', s.ym);
   if (s.people) h.set('people', s.people.join(','));
+  if (s.projects) h.set('proj', s.projects.join(','));
+  if (s.hrows !== 'people') h.set('rows', s.hrows);
   if (s.former) h.set('former', '1');
   if (s.teamOnly) h.set('team', '1');
   if (!s.cmp) h.set('compare', 'off');

@@ -2,7 +2,7 @@
 // hours Tempo requires of them (their schedule), over a period within the 120 days the sync reads. The Zoara executive
 // report's Team load section (web/v2.js drawLoad, loadDrill, loadPerson); the figures come from loadModel (model.ts).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CATS, currentRelease, dd, DD, LOAD, loadCls, loadModel, releases, type Cat, type Data, type LoadCls, type LoadEntry, type LoadRow } from './model';
+import { CATS, currentRelease, dd, DD, LOAD, loadCls, loadModel, releases, selectedProjects, type Cat, type Data, type LoadCls, type LoadEntry, type LoadRow } from './model';
 import { loadRange, type State } from './state';
 import { tip } from './ui';
 
@@ -30,14 +30,16 @@ export function TeamLoad({ data, today, st, set }: Props) {
   const rels = releases(data), cur = currentRelease(data, today);
   const R = rels.find((r) => r.name === st.release) || cur, rel = R ? R.name : '';
   const lr = loadRange(st, data, today, R);
-  const m = useMemo(() => (data.snap.load?.tickets ? loadModel(data, lr.a, lr.b, rel) : null), [data, lr.a, lr.b, rel]);
+  // the team: everyone who logged on a selected project (Projects filter) in the last 120 days; their load counts every project
+  const selKey = (st.projects || data.snap.projects).join(',');
+  const m = useMemo(() => (data.snap.load?.tickets ? loadModel(data, lr.a, lr.b, rel, selectedProjects(st.projects, data)) : null), [data, lr.a, lr.b, rel, selKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (drill) drillRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [drill]);
 
   if (!m) {
     return <div className="panel state">Team load needs data this page did not have before: click <b>↻ Sync from Tempo</b> (about a minute).</div>;
   }
 
-  const T = m.team, main = data.snap.projects[0], ex = data.snap.excluded, ovh = data.snap.load?.overhead || [];
+  const T = m.team, main = data.snap.projects[0], sel = selectedProjects(st.projects, data), selNames = [...sel].join(', '), ex = data.snap.excluded, ovh = data.snap.load?.overhead || [];
   const rows = m.rows.filter((r) => !st.people || st.people.includes(r.p.name)).sort((a, b) => {
     const x = recentOf(a), y = recentOf(b);
     return +a.away - +b.away || ORDER[x.cls] - ORDER[y.cls] || (x.cls === 'under' ? x.pct - y.pct : y.pct - x.pct) || a.p.name.localeCompare(b.p.name);
@@ -140,23 +142,22 @@ export function TeamLoad({ data, today, st, set }: Props) {
             <h3 className="lsubh">How the team’s time is used, by project <span>· share of the {dur(T.logged)} logged, {per}</span></h3>
             <div className="luses">
               {T.projects.map((x) => (
-                <div key={x.project} className={`luse${x.own ? ' own' : ''}`} title={`${x.project}: ${dur(x.minutes)} logged by ${x.people} ${x.people === 1 ? 'person' : 'people'} (${share(x.minutes)} of the team’s logged time)`}>
-                  <span className="nm">{x.project}{x.own && <small> this project</small>}</span>
+                <div key={x.project} className={`luse${x.own ? ' own' : ''}`} data-p={x.project} title={`${x.project}: ${dur(x.minutes)} logged by ${x.people} ${x.people === 1 ? 'person' : 'people'} (${share(x.minutes)} of the team’s logged time)`}>
+                  <span className="nm">{x.project}{x.own && <small> selected</small>}</span>
                   <span className="ubar">
-                    {x.own
+                    {x.project === main && x.own
                       ? inside.map((k) => <i key={k} style={{ width: (100 * T.split[k]) / mx + '%', background: COL[k] }} title={`${insideLbl[k]}: ${dur(T.split[k])} (${share(T.split[k])})`} />)
-                      : <i style={{ width: (100 * x.minutes) / mx + '%', background: COL.x }} />}
+                      : <i style={{ width: (100 * x.minutes) / mx + '%', background: x.own ? COL.p : COL.x }} />}
                   </span>
                   <b>{share(x.minutes)}</b><span className="v">{dur(x.minutes)} · {x.people} {x.people === 1 ? 'person' : 'people'}</span>
                 </div>
               ))}
             </div>
-            {inside.length > 0 && (
-              <div className="hkey lkey">
-                {inside.map((k) => <span key={k}><i className="lsw" style={{ background: COL[k] }} />{main} · {insideLbl[k]}</span>)}
-                <span><i className="lsw" style={{ background: COL.x }} />other projects</span>
-              </div>
-            )}
+            <div className="hkey lkey">
+              {inside.map((k) => <span key={k}><i className="lsw" style={{ background: COL[k] }} />{main} · {insideLbl[k]}</span>)}
+              {T.split.p > 0 && <span><i className="lsw" style={{ background: COL.p }} />other selected projects</span>}
+              {T.split.x > 0 && <span><i className="lsw" style={{ background: COL.x }} />projects not selected</span>}
+            </div>
           </>
         )}
 
@@ -174,7 +175,7 @@ export function TeamLoad({ data, today, st, set }: Props) {
               </thead>
               <tbody>
                 <tr className="ltot">
-                  <td>Team · {T.people} people with required hours</td>
+                  <td>Team · {T.people} people with required hours <small className="lsel">on {sel.size > 4 ? `${sel.size} projects` : selNames}</small></td>
                   <td /><td />
                   <td className="lload">{bar(T.pct, totCls)} <b>{pc(T.pct)}</b></td>
                   <td className="n">{dur(T.required)}</td>
@@ -183,7 +184,7 @@ export function TeamLoad({ data, today, st, set }: Props) {
                   <td />
                 </tr>
                 {rows.flatMap((r, i) => [
-                  ...(r.away && (i === 0 || !rows[i - 1].away) ? [<tr key="away" className="lgrp"><td colSpan={8}>Mostly on other projects <small>· more than half of their logged time, same order</small></td></tr>] : []),
+                  ...(r.away && (i === 0 || !rows[i - 1].away) ? [<tr key="away" className="lgrp"><td colSpan={8}>Mostly on projects not selected <small>· more than half of their logged time, same order</small></td></tr>] : []),
                   row(r),
                 ])}
               </tbody>
@@ -199,7 +200,7 @@ export function TeamLoad({ data, today, st, set }: Props) {
 
         <div className="hkey lkey">
           <b>Where the hours went</b>
-          {CATS.map(([k, l, col]) => <span key={k}><i className="lsw" style={{ background: col }} />{l}{k === 'r' && rel ? ` (${rel}, Fix Version)` : k === 'h' && ovh.length ? ` (${ovh.join(', ')})` : ''}</span>)}
+          {CATS.filter(([k]) => sel.has(main) || !'rnhz'.includes(k)).map(([k, l, col]) => <span key={k}><i className="lsw" style={{ background: col }} />{'rnhz'.includes(k) ? `${main} · ` : ''}{l}{k === 'r' && rel ? ` (${rel}, Fix Version)` : k === 'h' && ovh.length ? ` (${ovh.join(', ')})` : ''}</span>)}
           <b>Each week</b>
           <span><i className="lsw over" />over capacity</span><span><i className="lsw full" />full</span><span><i className="lsw under" />under</span><span><i className="lsw none" />few hours</span>
         </div>

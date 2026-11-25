@@ -170,12 +170,17 @@ stays in `TimeByPhase.tsx`; `#view=time` opens Hours). Both tabs follow the Zoar
   (`TEAM_OVERHEAD_EPICS`), other work of the project, other projects. A name opens the person's tickets along the
   timeline; a Logged figure opens the worklogs behind it.
 
-- `POST /team-time/sync` (`mim/src/teamtime.js`) reads every Tempo worklog of the last `TEAM_HISTORY_MONTHS` (24) for
-  `TEAM_PROJECTS` (ZR), plus `TEAM_EXTRA_WORKLOGS` (`BES:Hassan Hasan Qadri`: only these people's BES worklogs), then
-  the tickets, people (inactive Jira users = former members) and the board's sprints from Jira. For Team load it also
-  reads, for everyone who logged time in the last 120 days, their worklogs in every project and their Tempo schedule.
-  It stores one compact snapshot (~800 KB) in the mim's storage, in about 40 s. The page's **Sync from Tempo** button
-  calls it.
+- `POST /team-time/sync` (`mim/src/teamtime.js`) reads **every** Tempo worklog of the last `TEAM_HISTORY_MONTHS` (24),
+  in every project, then the tickets, people (inactive Jira users = former members), project names and the board's
+  sprints from Jira, and for Team load the Tempo schedule of everyone who logged time in the last 120 days and the first
+  project's releases and epics. It stores one compact snapshot (~2.2 MB: ~23,000 worklogs, 20 projects) in the mim's
+  storage, in about a minute. The page's **Sync from Tempo** button calls it. (`TEAM_EXTRA_WORKLOGS` is no longer
+  used: BES and every other project are projects of their own.)
+- **Projects filter** (Hours and Team load, and the HTML export): Excel-style, one project, several or all. Each project
+  has one colour everywhere (filter, chart, rows, mix bars, Team load). Default: `TEAM_PROJECTS`. Hours counts only the
+  selected projects; its rows can be **People ▸ projects** (a line per project under each person, and a bar of their
+  mix) or **Projects ▸ people**. Team load's team is everyone who logged on a selected project in the last 120 days;
+  their load still counts every project, and hours on projects not selected show as such.
 - `GET /team-time/data` returns the snapshot; the page computes every view from it in minutes, so totals tie to Tempo.
 - The chat agent gets a `getTeamTime` server tool (totals by phase and person for a date range).
 - Phase rules: `mim/src/phases.js` (component, then Bug, then label Testing/UX-UI, then the parent). Change a rule and
