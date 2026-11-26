@@ -6,7 +6,7 @@
 <link rel="icon" href="data:," />
 <title>Active Projects</title>
 <!--
-  Active Projects: who is working on each active project?
+  Opened by a one-sentence headline (written from the data) and compared with last month. Active Projects: who is working on each active project?
   Rows: active team members. Columns: active projects. Cells: hours or % of the person's time (one at a time).
   Live data: the mim's Team Time snapshot (GET team-time/data) and its people list (GET/PUT team-time/people): each
   person's function and, for engineers, domain, edited on this page and shared by everyone.
@@ -202,7 +202,11 @@ small.fd{font-size:11px;line-height:1.3;color:var(--muted);white-space:normal;ov
 .gr-big{font-size:21px;font-weight:700;fill:var(--fg)}.gr-small{font-size:9.5px;fill:var(--muted)}
 .gr-l{list-style:none;margin:0;padding:0;width:100%;display:grid;gap:3px;font-size:12px}
 .gr-l li{display:grid;grid-template-columns:10px 1fr auto;gap:7px;align-items:center;color:var(--fg2)}.gr-l i{width:10px;height:10px;border-radius:3px}
-.gr-l span{white-space:normal;line-height:1.25}.gr-l b{color:var(--fg);font-variant-numeric:tabular-nums;white-space:nowrap}
+.gr-l span{white-space:normal;line-height:1.25}
+.gr-l.grouped li.grh{margin-top:6px;padding-bottom:2px;border-bottom:1px solid var(--line);font-weight:700}.gr-l.grouped li.grh:first-child{margin-top:0}
+.gr-l.grouped li.grh span{color:var(--fg);text-transform:uppercase;letter-spacing:.04em;font-size:11px}.gr-l.grouped li.grh i{height:5px;border-radius:3px}
+.gr-l.grouped li.gsub{padding-left:10px}
+.gr-svg circle.band:hover{stroke-width:7}.gr-l b{color:var(--fg);font-variant-numeric:tabular-nums;white-space:nowrap}
 .glance .mnote{margin:0;font-size:12.5px;color:var(--fg2)}
 .gfind{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:10px 16px}.gfind summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--fg2)}
 /* tooltip: high-contrast box (dark on light pages, light on dark pages) */
@@ -214,6 +218,10 @@ small.fd{font-size:11px;line-height:1.3;color:var(--muted);white-space:normal;ov
 .gd-v{font-variant-numeric:tabular-nums;color:var(--fg2);white-space:nowrap}.gd-v b{color:var(--fg)}
 .gd-b{grid-column:1 / -1;height:8px;border-radius:4px;background:var(--soft);overflow:hidden}.gd-b i{display:block;height:100%;border-radius:4px}
 .gd-s{grid-column:1 / -1;font-size:11.5px;color:var(--muted);line-height:1.3}
+/* headline: the answer in one sentence, then what changed since last month */
+h1 .per{font-weight:600;color:var(--muted)}
+.hl{margin:8px 0 3px;font-size:20px;font-weight:700;line-height:1.3;max-width:920px;color:var(--fg)}
+.hl2{margin:0 0 6px;font-size:14px;line-height:1.45;color:var(--fg2);max-width:920px}
 .gfind ul{margin:8px 0 2px;padding-left:18px;font-size:14px;line-height:1.6}
 </style>
 </head>
@@ -221,9 +229,10 @@ small.fd{font-size:11px;line-height:1.3;color:var(--muted);white-space:normal;ov
 <div class="wrap">
   <header class="top">
     <div>
-      <h1>Active Projects</h1>
-      <div class="sub">Who is working on each active project? Hours from Tempo, by person and project · read-only</div>
-      <div class="asof" id="asof">Loading…</div>
+      <h1>Active Projects <span class="per" id="hper"></span></h1>
+      <p class="hl" id="hl">Loading the team’s hours…</p>
+      <p class="hl2" id="hl2"></p>
+      <div class="asof" id="asof"></div>
     </div>
     <div class="grp"><a class="btn" href="./">← Team Time</a><button class="btn" id="xlsx" title="Excel workbook: summary, projects, people × projects (% of time and hours)">⇩ Excel</button><button class="btn" id="html" title="One HTML file: the report as shown (at a glance, projects, people × projects), to read or send">⇩ HTML</button><button class="btn" id="theme">◐ Theme</button></div>
   </header>
@@ -347,7 +356,8 @@ small.fd{font-size:11px;line-height:1.3;color:var(--muted);white-space:normal;ov
       logs: snap.logs.map(([date, p, key, min]) => ({ date, p, key, min, proj: key.startsWith('#') ? '?' : key.split('-')[0] }))
         .filter((l) => !out.has(l.p) && !EXCLUDE_PROJECTS.includes(l.proj) && group[l.proj] !== 'Excluded') };
     $('#asof').innerHTML = EXP ? `<b>Offline copy</b> exported ${new Date(EXP.exportedAt).toLocaleString()} · data synced ${new Date(snap.asOf).toLocaleString()} · it does not update`
-      : `Data synced ${new Date(snap.asOf).toLocaleString()}`;
+      : (() => { const t = new Date(snap.asOf), iso = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`;
+        return `Hours logged in Tempo, not tickets assigned or closed · synced ${dd(iso)}, ${t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`; })();
     applyManual();
     { const t = {}; D.logs.forEach((l) => { if (l.proj !== '?') t[l.proj] = (t[l.proj] || 0) + l.min; }); D.porder = Object.keys(t).sort((x, y) => t[y] - t[x]); }
     if (EXP) { Object.assign(S, EXP.view || {}); S.exp = new Set(S.exp || []); const tt = document.querySelector('a[href="./"]'); if (tt) tt.remove(); }
@@ -413,8 +423,10 @@ small.fd{font-size:11px;line-height:1.3;color:var(--muted);white-space:normal;ov
 
   function draw() {
     const M = model(), { a, b } = M;
-    // "Now" is compared with the last 3 months: who joined, who left (same threshold, same filters)
-    const M3 = S.period === 'now' ? model({ a: monthStart(2), b: today }) : null;
+    // "Now" is compared with last month (the whole calendar month before the period starts): who joined, who left,
+    // effort, shares (same threshold, same filters)
+    const pm = (() => { const y = +a.slice(0, 4), m = +a.slice(5, 7) - 1, s0 = new Date(Date.UTC(y, m - 1, 1)), e0 = new Date(Date.UTC(y, m, 0)); return { a: s0.toISOString().slice(0, 10), b: e0.toISOString().slice(0, 10) }; })();
+    const M3 = S.period === 'now' ? model(pm) : null;
     // Delivery projects first, then Internal, each from most to fewest hours; the first Internal column opens the division
     const sel = M.active.filter((p) => !S.projects || S.projects.includes(p.key)).sort((x, y) => (x.group === 'Delivery' ? 0 : 1) - (y.group === 'Delivery' ? 0 : 1) || y.min - x.min);
     const gstart = (x, i) => i === 0 || sel[i - 1].group !== x.group;
@@ -481,7 +493,40 @@ small.fd{font-size:11px;line-height:1.3;color:var(--muted);white-space:normal;ov
     if (topInt && nDel) findings.push(`The biggest Internal effort is <b>${esc(projectName(topInt.x.key))}</b> (${Math.round(100 * share(topInt.min))}% of hours).`);
     if (working.length) {
       const d = was3 ? working.length - was3.size : null;
-      findings.push(`<b>${working.length} people</b> are on these projects ${S.period === 'now' ? 'now' : 'in the period'}${d !== null ? ` (${d === 0 ? 'as many as' : `<b>${Math.abs(d)} ${d > 0 ? 'more' : 'fewer'}</b> than`} in the last 3 months)` : ''}; <b>${onMany.length}</b> split their time across two or more.`);
+      findings.push(`<b>${working.length} people</b> are on these projects ${S.period === 'now' ? 'now' : 'in the period'}${d !== null ? ` (${d === 0 ? 'as many as' : `<b>${Math.abs(d)} ${d > 0 ? 'more' : 'fewer'}</b> than`} last month)` : ''}; <b>${onMany.length}</b> split their time across two or more.`);
+    }
+    // HEADLINE: the answer in one sentence (where the effort goes, how concentrated), then what changed since last month
+    const PV = M3 ? (() => {
+      const ps = M3.active.filter((x) => !S.projects || S.projects.includes(x.key)), who = M3.members.filter(pass);
+      const min = {}; ps.forEach((x) => { min[x.key] = who.reduce((t, p) => t + M3.cell(p.i, x.key), 0); });
+      const tot = Object.values(min).reduce((t, v) => t + v, 0) + who.reduce((t, p) => t + M3.small.reduce((u, k) => u + M3.cell(p.i, k), 0), 0);
+      let wd = 0; for (let t = Date.parse(pm.a + 'T00:00:00Z'); t <= Date.parse(pm.b + 'T00:00:00Z'); t += 864e5) { const g = new Date(t).getUTCDay(); if (g && g !== 6) wd++; }
+      return { min, tot, nProj: ps.length, fte: wd ? tot / (wd * 480) : 0 };
+    })() : null;
+    const P100 = (v) => Math.round(100 * v);
+    const frac = (f) => (Math.abs(f - 0.75) <= 0.04 ? 'three-quarters' : Math.abs(f - 2 / 3) <= 0.04 ? 'two-thirds' : Math.abs(f - 0.5) <= 0.05 ? 'half' : Math.abs(f - 1 / 3) <= 0.03 ? 'a third' : Math.abs(f - 0.25) <= 0.03 ? 'a quarter' : P100(f) + '%');
+    let headline;
+    if (!totalSel) headline = 'No hours logged on these projects in the period.';
+    else {
+      const fd = delMin / totalSel, f0 = proj[0] ? share(proj[0].min) : 0;
+      headline = nDel && nInt ? (fd > 0.6 ? `Most of the team’s effort goes to Delivery (${P100(fd)}%)` : fd >= 0.4 ? `Effort is split between Delivery (${P100(fd)}%) and Internal (${100 - P100(fd)}%)` : `Only ${P100(fd)}% of the team’s effort goes to Delivery`)
+        : `All the effort shown is ${nDel ? 'Delivery' : 'Internal'} work`;
+      headline += proj.length < 2 ? '.' : f0 >= 0.4 ? `, and ${proj[0].x.name} alone takes ${frac(f0)} of the total.` : `; the top 3 projects take ${P100(proj.slice(0, 3).reduce((t, r) => t + share(r.min), 0))}%.`;
+    }
+    const sig = [];
+    if (totalSel) {
+      const first = (i) => (D.people[i] || { name: '?' }).name.split(' ')[0];
+      const nm = (ids, verb) => (!ids.length ? '' : ids.length <= 2 ? `${ids.map(first).join(' and ')} ${verb}` : `${ids.length} people ${verb}`);
+      let team = `${working.length} people on ${proj.length} projects`;
+      if (was3) {
+        const j = working.filter((p) => !was3.has(p.i)).map((p) => p.i), l = [...was3].filter((i) => !working.some((p) => p.i === i));
+        team += j.length || l.length ? `: ${[nm(j, 'joined'), nm(l, 'left')].filter(Boolean).join(', ')} since last month` : ', unchanged from last month';
+      }
+      sig.push(team);
+      // the biggest shift in a project's share of effort, 10 points or more
+      let shift = null;
+      if (PV && PV.tot) proj.forEach((r) => { const s1 = share(r.min), s0 = (PV.min[r.x.key] || 0) / PV.tot; if (Math.abs(s1 - s0) >= 0.1 && (!shift || Math.abs(s1 - s0) > Math.abs(shift.d))) shift = { n: r.x.name, s0, s1, d: s1 - s0 }; });
+      sig.push(shift ? `${shift.n} ${shift.d > 0 ? 'grew' : 'fell'} from ${P100(shift.s0)}% to ${P100(shift.s1)}% of effort` : `${onMany.length} ${onMany.length === 1 ? 'person splits' : 'people split'} their time across projects`);
     }
     const avatars = (list) => list.slice(0, 6).map((p) => `<span class="av sm" style="background:${p.color}" title="${esc(p.name)} · ${esc(roleOf(p.name))}">${esc(initials(p.name))}</span>`).join('') + (list.length > 6 ? `<span class="av sm more">+${list.length - 6}</span>` : '');
     const projRow = (r) => {
@@ -489,7 +534,7 @@ small.fd{font-size:11px;line-height:1.3;color:var(--muted);white-space:normal;ov
       return `<div class="pr${open ? ' open' : ''}" style="--c:${r.x.color}">
         <button class="prh" data-exp="${esc(r.x.key)}" aria-expanded="${open}">
           <span class="pn" title="Jira key ${esc(r.x.key)} · ${esc(r.x.group)}"><i></i><b>${esc(r.x.name)}</b></span>
-          <span class="pp"><b>${r.w.length}</b>${M3 ? `<small class="p3" title="Last 3 months: ${r.was.length} people${r.left.length ? ' · left: ' + esc(r.left.map((p) => p.name).join(', ')) : ''}${r.joined.length ? ' · joined: ' + esc(r.joined.map((p) => p.name).join(', ')) : ''}">${r.was.length} in 3 mo${r.left.length ? ` · <span class="lft">−${r.left.length}</span>` : ''}${r.joined.length ? ` · <span class="jnd">+${r.joined.length}</span>` : ''}</small>` : ''}</span>
+          <span class="pp"><b>${r.w.length}</b>${M3 ? `<small class="p3" title="Last month: ${r.was.length} people${r.left.length ? ' · left: ' + esc(r.left.map((p) => p.name).join(', ')) : ''}${r.joined.length ? ' · joined: ' + esc(r.joined.map((p) => p.name).join(', ')) : ''}">${r.was.length} last mo${r.left.length ? ` · <span class="lft">−${r.left.length}</span>` : ''}${r.joined.length ? ` · <span class="jnd">+${r.joined.length}</span>` : ''}</small>` : ''}</span>
           <span class="prl" title="${esc(r.fams.map(([k, n]) => `${k} ${n}`).join(' · ') || 'nobody above the threshold')}">${r.fams.map(([k, n]) => `<i style="flex:${n};background:${RCOL[k]}"></i>`).join('') || '<em>—</em>'}</span>
           <span class="pf">${f1(fte(r.min))}</span>
           <span class="ph2">${h1(r.min)} h</span>
@@ -503,13 +548,14 @@ small.fd{font-size:11px;line-height:1.3;color:var(--muted);white-space:normal;ov
             return fl.length ? `<div class="fbar">${fl.map((f) => `<i style="flex:${fm[f]};background:${RCOL[f]}" title="${esc(f)} (${esc([...fn[f]].join(', '))}): ${fp[f]} ${fp[f] === 1 ? 'person' : 'people'} · ${Math.round((100 * fm[f]) / tw)}% of ${esc(r.x.name)}'s hours (${h1(fm[f])} h)"></i>`).join('')}</div>
               <div class="flegend">${fl.map((f) => `<span><i style="background:${RCOL[f]}"></i>${esc(f)} <b>${Math.round((100 * fm[f]) / tw)}%</b> <small>${fp[f]}</small></span>`).join('')}</div>` : '';
           })()}
-          ${r.left.length ? `<div class="note lftn">Not on it this month (worked on it in the last 3 months): ${esc(r.left.map((p) => p.name).join(', '))}</div>` : ''}
+          ${r.left.length ? `<div class="note lftn">Not on it this month (worked on it last month): ${esc(r.left.map((p) => p.name).join(', '))}</div>` : ''}
           <ul class="who2">${r.ppl.map((p) => { const v = M.cell(p.i, r.x.key), t = M.tot.get(p.i) || 0; return `<li class="${works(p.i, r.x.key) ? '' : 'dim'}" title="${esc(p.name)}: ${h1(v)} h · ${pct(v, r.min)}% of ${esc(r.x.name)}'s hours · ${pct(v, t)}% of their time${isManual(p.name) ? ' · entered manually' : ''}"><span class="av sm" style="background:${p.color}">${esc(initials(p.name))}</span><span class="nm"><b>${esc(p.name)}${isManual(p.name) ? ' <span class="mtag">manual</span>' : ''}</b><span class="rl" style="--r:${RCOL[roleOf(p.name)]}">${esc(funcLabel(p.name))}${domOf(p.name) ? ' · ' + esc(domOf(p.name)) : ''}</span></span><span class="bar2"><i style="width:${(100 * v) / (M.cell(r.ppl[0].i, r.x.key) || 1)}%"></i></span><span class="h">${h1(v)} h</span><span class="h"><b>${pct(v, r.min)}%</b> of ${esc(r.x.name)}</span></li>`; }).join('')}</ul>
           ${r.ppl.length > r.w.length ? `<div class="note">Greyed: under ${S.minH} h on ${esc(r.x.name)}, not counted in its ${r.w.length} people.</div>` : ''}</div>` : ''}
       </div>`;
     };
 
-    $('.sub').innerHTML = `Who is working on each active project · <b>${dd(a)} – ${dd(b)}</b>`;
+    $('#hper').textContent = '· ' + (S.period === 'now' && a.slice(8) === '01' && a.slice(0, 7) === today.slice(0, 7) ? new Date(a + 'T00:00:00Z').toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : `${dd(a)} – ${dd(b)}`);
+    $('#hl').textContent = headline; $('#hl2').textContent = sig.join(' · ');
     $('#app').innerHTML = `
       <div class="panel bar" role="region" aria-label="Filters">
         <div class="grp"><span class="lbl">Period</span><select id="period" aria-label="Period">${optP}</select>
@@ -519,7 +565,7 @@ small.fd{font-size:11px;line-height:1.3;color:var(--muted);white-space:normal;ov
         <div class="grp rules"><button class="btn ghost" id="rules" aria-expanded="${S.rules}">⚙ Rules</button>
           ${S.rules ? `<div class="drop rulesbox" id="rulesbox"><b>How this report counts</b>
             <label class="rl2">Counts as working on a project from <input type="number" id="minH" min="0" max="200" value="${S.minH}"> h in the period</label>
-            <ul><li><b>Now</b>: this month so far; during a month’s first 7 days, the previous month too. Compared with the last 3 months (who joined, who left).</li><li><b>Groups</b>: from the Jira project category: Delivery (client solutions, cloud & edge, mobile, developer tooling), Internal (IT, administration, PMO, exploration, marketing). The table shows Delivery first, then Internal, each from most to fewest hours. Projects with no category: ${Object.entries(SUGGEST).map(([k, g]) => `${esc(projectName(k))} ${g}`).join(', ')}.</li><li><b>Active project</b>: at least ${MIN_PROJECT_H} h logged in the period; projects with less are not presented.</li><li><b>Active member</b>: active in Jira, with hours in the period. Deactivated accounts are left out entirely.</li><li><b>FTE</b>: hours ÷ ${wdays} working days × 8 h (one full-time person in the period).</li><li><b>% of time</b>: hours on the project ÷ all the person’s hours in the period, every project.</li><li>Hours: exact Tempo worklogs, Won’t Do and duplicate tickets left out. Leave (vacation, sick days, statutory holidays) is not work: it counts in no project, FTE or %.</li><li><b>Left out of this report</b>: ${EXCLUDE_PEOPLE.join(', ')} (another company); projects ${EXCLUDE_PROJECTS.map((k) => esc(projectName(k))).join(', ')}.</li></ul></div>` : ''}</div>
+            <ul><li><b>Now</b>: this month so far; during a month’s first 7 days, the previous month too. Compared with last month (who joined, who left, effort and shares).</li><li><b>Groups</b>: from the Jira project category: Delivery (client solutions, cloud & edge, mobile, developer tooling), Internal (IT, administration, PMO, exploration, marketing). The table shows Delivery first, then Internal, each from most to fewest hours. Projects with no category: ${Object.entries(SUGGEST).map(([k, g]) => `${esc(projectName(k))} ${g}`).join(', ')}.</li><li><b>Active project</b>: at least ${MIN_PROJECT_H} h logged in the period; projects with less are not presented.</li><li><b>Active member</b>: active in Jira, with hours in the period. Deactivated accounts are left out entirely.</li><li><b>FTE</b>: hours ÷ ${wdays} working days × 8 h (one full-time person in the period).</li><li><b>% of time</b>: hours on the project ÷ all the person’s hours in the period, every project.</li><li>Hours: exact Tempo worklogs, Won’t Do and duplicate tickets left out. Leave (vacation, sick days, statutory holidays) is not work: it counts in no project, FTE or %.</li><li><b>Left out of this report</b>: ${EXCLUDE_PEOPLE.join(', ')} (another company); projects ${EXCLUDE_PROJECTS.map((k) => esc(projectName(k))).join(', ')}.</li></ul></div>` : ''}</div>
       </div>
 
       ${unassigned || noDomain ? `<div class="dq">${unassigned ? `<span class="dqchip">⚠ ${unassigned} ${unassigned === 1 ? 'person has' : 'people have'} no function</span>` : ''}${noDomain ? `<span class="dqchip">⚠ ${noDomain} ${noDomain === 1 ? 'person has' : 'people have'} no domain</span>` : ''}<span>the breakdowns are incomplete until they do.</span><a href="#matrix">Set them ↓</a><span class="note">Saved in the people list, for everyone.${peopleNote ? ' ' + esc(peopleNote) : ''}</span></div>` : peopleNote ? `<div class="dq"><span class="note">${esc(peopleNote)}</span></div>` : ''}
@@ -535,22 +581,27 @@ small.fd{font-size:11px;line-height:1.3;color:var(--muted);white-space:normal;ov
         };
         const tile = (ic, label, value, unit, sub, delta) => `<div class="gt"><span class="gt-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[ic]}</svg></span>
           <span class="gt-b"><span class="gt-k">${label}</span><span class="gt-v">${value}${unit ? `<small>${unit}</small>` : ''}${delta || ''}</span><span class="gt-s">${sub}</span></span></div>`;
-        const dlt = (d) => (d === null || d === 0 ? '' : `<span class="gt-d ${d > 0 ? 'up' : d < 0 ? 'down' : ''}" title="Against the last 3 months">${d > 0 ? '▲ ' + d : d < 0 ? '▼ ' + Math.abs(d) : '= 0'}</span>`);
+        const dlt = (d, f) => (d === null || d === undefined || Math.abs(d) < 0.05 ? '' : `<span class="gt-d ${d > 0 ? 'up' : 'down'}" title="Against last month">${d > 0 ? '▲ ' : '▼ '}${f ? f(Math.abs(d)) : Math.abs(d)}</span>`);
         // a ring: slices with a 2px surface gap, the headline in the centre, a legend with every value (identity never by colour alone)
-        const ring = (title, slices, big, small, fmt) => {
-          const tot = slices.reduce((t, x) => t + x.v, 0) || 1, R = 46, C = 2 * Math.PI * R, gap = slices.filter((x) => x.v > 0).length > 1 ? 2 : 0;
-          let off = 0;
-          const arcs = slices.filter((x) => x.v > 0).map((x) => { const len = (x.v / tot) * C, el = `<circle r="${R}" cx="60" cy="60" fill="none" stroke="${x.c}" stroke-width="16" stroke-dasharray="${Math.max(0, len - gap)} ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 60 60)" data-tip="${esc(x.n)}: ${fmt(x)}"></circle>`; off += len; return el; }).join('');
-          return `<div class="gr"><h3>${title}</h3><div class="gr-b"><svg viewBox="0 0 120 120" class="gr-svg" role="img" aria-label="${esc(title)}"><circle r="${R}" cx="60" cy="60" fill="none" stroke="var(--soft)" stroke-width="16"/>${arcs}
-            <text x="60" y="58" text-anchor="middle" class="gr-big">${big}</text><text x="60" y="76" text-anchor="middle" class="gr-small">${esc(small)}</text></svg>
-            <ul class="gr-l">${slices.filter((x) => x.v > 0).map((x) => `<li data-tip="${esc(x.n)}: ${fmt(x)}"><i style="background:${x.c}"></i><span>${esc(x.n)}</span><b>${fmt(x)}</b></li>`).join('')}</ul></div></div>`;
+        // bands (optional): groups of consecutive slices, drawn as a thin outer ring and as headers in the legend
+        const ring = (title, slices, big, small, fmt, bands) => {
+          const tot = slices.reduce((t, x) => t + x.v, 0) || 1, R = 44, C = 2 * Math.PI * R, gap = slices.filter((x) => x.v > 0).length > 1 ? 2 : 0;
+          const arc = (list, r, w, cls) => { const c = 2 * Math.PI * r, g = list.filter((x) => x.v > 0).length > 1 ? 2 : 0; let off = 0;
+            return list.filter((x) => x.v > 0).map((x) => { const len = (x.v / tot) * c, el = `<circle r="${r}" cx="60" cy="60" fill="none" stroke="${x.c}" stroke-width="${w}"${cls ? ` class="${cls}"` : ''} stroke-dasharray="${Math.max(0, len - g)} ${c}" stroke-dashoffset="${-off}" transform="rotate(-90 60 60)" data-tip="${esc(x.n)}: ${fmt(x)}"></circle>`; off += len; return el; }).join(''); };
+          const item = (x, cls) => `<li${cls ? ` class="${cls}"` : ''} data-tip="${esc(x.n)}: ${fmt(x)}"><i style="background:${x.c}"></i><span>${esc(x.n)}</span><b>${fmt(x)}</b></li>`;
+          const legend = bands ? bands.filter((g) => g.v > 0).map((g) => item(g, 'grh') + slices.filter((x) => x.v > 0 && x.g === g.n).map((x) => item(x, 'gsub')).join('')).join('') : slices.filter((x) => x.v > 0).map((x) => item(x)).join('');
+          return `<div class="gr"><h3>${title}</h3><div class="gr-b"><svg viewBox="0 0 120 120" class="gr-svg" role="img" aria-label="${esc(title)}"><circle r="${R}" cx="60" cy="60" fill="none" stroke="var(--soft)" stroke-width="15"/>${arc(slices, R, 15)}${bands ? arc(bands.filter((g) => g.v > 0), 56, 5, 'band') : ''}
+            <text x="60" y="58" text-anchor="middle" class="gr-big">${big}</text><text x="60" y="75" text-anchor="middle" class="gr-small">${esc(small)}</text></svg>
+            <ul class="gr-l${bands ? ' grouped' : ''}">${legend}</ul></div></div>`;
         };
         const pctOf = (v, t) => Math.round((100 * v) / (t || 1)) + '%';
         // 1. effort by group
         const gSl = [{ n: 'Delivery', v: delMin, c: 'var(--g-del)' }, { n: 'Internal', v: intMin, c: 'var(--g-int)' }];
         // 2. effort by project: the top 5, the rest as Other
-        const top = proj.slice(0, 5), restMin = Math.max(0, totalSel - top.reduce((t, r) => t + r.min, 0));
-        const pSl = top.map((r) => ({ n: r.x.name, v: r.min, c: r.x.color })).concat(restMin > 0 ? [{ n: 'Other projects', v: restMin, c: 'var(--s-other)' }] : []);
+        const top = proj.slice(0, 5);
+        const pSl = [['Delivery', delMin], ['Internal', intMin]].flatMap(([g, gm]) => { const mine = top.filter((r) => r.x.group === g), rest = Math.max(0, gm - mine.reduce((t, r) => t + r.min, 0));
+          return mine.map((r) => ({ n: r.x.name, v: r.min, c: r.x.color, g })).concat(rest > 0 ? [{ n: `Other ${g} projects`, v: rest, c: 'var(--s-other)', g }] : []); });
+        const pBands = [{ n: 'Delivery', v: delMin, c: 'var(--g-del)' }, { n: 'Internal', v: intMin, c: 'var(--g-int)' }];
         // 3. people by function family, 4. by domain area (each person once: first function, main domain)
         const fc = {}; working.forEach((p) => { const f = famOf(roleOf(p.name)); fc[f] = (fc[f] || 0) + 1; });
         const fSl = FAMS.map(([n, c]) => ({ n, v: fc[n] || 0, c })).concat(fc.Unassigned ? [{ n: 'Unassigned', v: fc.Unassigned, c: 'var(--s-other)' }] : []);
@@ -566,14 +617,14 @@ small.fd{font-size:11px;line-height:1.3;color:var(--muted);white-space:normal;ov
         const topFam = fSl.slice().sort((x, y) => y.v - x.v)[0], topArea = aSl.slice().sort((x, y) => y.v - x.v)[0];
         return `<section class="glance" aria-label="At a glance">
           <div class="gtiles">
-            ${tile('people', S.period === 'now' ? 'People now' : 'People', working.length, '', was3 ? `${was3.size} in the last 3 months · ${left3} left · ${joined3} joined` : `${S.minH} h or more on these projects`, dlt(dP))}
-            ${tile('effort', 'Effort', f1(ft), 'FTE', `${h1(totalSel)} h · ${wdays} working days`)}
-            ${tile('projects', 'Active projects', proj.length, '', `${nDel} Delivery · ${nInt} Internal`)}
+            ${tile('people', S.period === 'now' ? 'People now' : 'People', working.length, '', was3 ? `${was3.size} last month · ${left3} left · ${joined3} joined` : `${S.minH} h or more on these projects`, dlt(dP))}
+            ${tile('effort', 'Effort', f1(ft), 'FTE', PV ? `${f1(PV.fte)} FTE last month · ${wdays} working days` : `${h1(totalSel)} h · ${wdays} working days`, PV ? dlt(ft - PV.fte, f1) : '')}
+            ${tile('projects', 'Active projects', proj.length, '', `${nDel} Delivery · ${nInt} Internal${PV ? ` · ${PV.nProj} last month` : ''}`, PV ? dlt(proj.length - PV.nProj) : '')}
             ${tile('shared', 'Shared across projects', onMany.length, `of ${working.length}`, `on two or more projects (${pct(onMany.length, working.length)}%)`)}
           </div>
           <div class="grings">
             ${ring('Effort: Delivery vs Internal', gSl, pctOf(delMin, totalSel), 'on Delivery', (x) => `${pctOf(x.v, totalSel)} · ${h1(x.v)} h`)}
-            ${ring('Effort by project', pSl, top[0] ? pctOf(top[0].min, totalSel) : '—', top[0] ? top[0].x.name : '', (x) => `${pctOf(x.v, totalSel)} · ${h1(x.v)} h`)}
+            ${ring('Effort by project', pSl, top[0] ? pctOf(top[0].min, totalSel) : '—', top[0] ? top[0].x.name : '', (x) => `${pctOf(x.v, totalSel)} · ${h1(x.v)} h`, nDel && nInt ? pBands : null)}
             ${ring('People by function', fSl, working.length, 'people', (x) => `${x.v} · ${pctOf(x.v, working.length)}`)}
             ${domBars}
           </div>
@@ -801,7 +852,7 @@ small.fd{font-size:11px;line-height:1.3;color:var(--muted);white-space:normal;ov
     if (!LAST) return;
     const keep = { exp: S.exp, small: S.small, edit: S.edit, grid: S.grid, open: S.open, rules: S.rules };
     Object.assign(S, { exp: new Set(), small: true, edit: false, grid: true, open: null, rules: false }); draw();
-    const app = $('#app').cloneNode(true), sub = $('.sub').innerHTML, { a, b } = LAST;
+    const app = $('#app').cloneNode(true), head = $('header.top > div').innerHTML, { a, b } = LAST;
     Object.assign(S, keep); draw();
     app.querySelectorAll('.bar, .dq, .gridtools, .maned, #mview, .linkb, .chev, .rb-h .note, .sp-foot').forEach((e) => e.remove());
     app.querySelectorAll('details').forEach((d) => d.setAttribute('open', ''));
@@ -809,7 +860,7 @@ small.fd{font-size:11px;line-height:1.3;color:var(--muted);white-space:normal;ov
     app.querySelectorAll('[title]').forEach((e) => { e.dataset.tip = e.getAttribute('title'); e.removeAttribute('title'); });
     const html = `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Active Projects · ${dd(a)} – ${dd(b)}</title>
 ${document.querySelector('style').outerHTML}<style>.scroll{max-height:none}.prh{cursor:default}.pr:not(.head) .prh:hover{background:none}</style></head>
-<body><div class="wrap"><header class="top"><div><h1>Active Projects</h1><div class="sub">${sub}</div><div class="asof">Data synced ${esc(new Date(D.snap.asOf).toLocaleString())} · exported ${esc(new Date().toLocaleString())}</div></div></header>
+<body><div class="wrap"><header class="top"><div>${head}</div></header>
 ${app.innerHTML}</div><script>(${tooltips.toString()})();<\/script></body></html>`;
     download(new Blob([html], { type: 'text/html' }), `active-projects_${a}_to_${b}.html`);
   }
