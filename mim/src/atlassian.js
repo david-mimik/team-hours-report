@@ -94,12 +94,12 @@ async function issuesById(s, ids, fields) {
   return [].concat(...found);
 }
 
-// Every project Jira shows: { KEY: name }.
+// Every project Jira shows: { KEY: [name, category] } (category: the Jira project category, '' when none).
 async function projectNames(s) {
   const out = {};
   for (let at = 0; ; at += 50) {
     const r = await jira(s, 'Jira projects', `/rest/api/3/project/search?maxResults=50&startAt=${at}`);
-    (r.values || []).forEach((p) => { out[p.key] = p.name; });
+    (r.values || []).forEach((p) => { out[p.key] = [p.name, (p.projectCategory && p.projectCategory.name) || '']; });
     if (r.isLast !== false || !(r.values || []).length) break;
   }
   return out;

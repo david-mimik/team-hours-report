@@ -13,6 +13,8 @@
 //   DELETE /datasets/:id     delete a dataset                   (Bearer WRITE_API_KEY when set)
 //   GET    /team-time/data   Team Time snapshot (Tempo worklogs + Jira tickets), 404 before the first sync
 //   POST   /team-time/sync   re-read Tempo and Jira into the snapshot (Bearer WRITE_API_KEY when set)
+//   GET    /team-time/people the people list: each person's function and domain (Active Projects)
+//   PUT    /team-time/people set one person: { name, function, domain } (Bearer WRITE_API_KEY when set)
 //
 // The page is NOT bundled into this file: the mim's code is loaded for every request, and CopilotKit's page with
 // its lazy chunks is several MB. Its files are text only (Vite inlines fonts into the CSS) and live in the mim's
@@ -140,7 +142,9 @@ app.get('/team-time/data', (req, res) => {
   res.statusCode = 200;
   res.setHeader('content-type', 'application/json');
   res.setHeader('cache-control', 'no-store');
-  return res.end(text);
+  // characters beyond U+FFFF (emoji in ticket summaries) go out as JSON \u escapes: the runtime would write each half
+  // of the surrogate pair as its own 3 bytes (CESU-8), which is not valid UTF-8
+  return res.end(text.replace(/[\ud800-\udfff]/g, (c) => `\\u${c.charCodeAt(0).toString(16)}`));
 });
 
 app.post('/team-time/sync', async (req, res) => {
@@ -154,6 +158,19 @@ app.post('/team-time/sync', async (req, res) => {
 });
 
 // Last: any other GET of a page file name.
+app.get('/team-time/people', (req, res) => sendJson(res, 200, Object.assign(teamtime.peopleList(), { functions: teamtime.FUNCTIONS, domains: teamtime.DOMAINS })));
+
+app.put('/team-time/people', (req, res) => {
+  if (!canWrite(req)) return sendJson(res, 401, { code: 401, message: 'Unauthorized' });
+  let body;
+  try { body = JSON.parse(req.body || '{}'); } catch (e) { return sendJson(res, 400, { code: 400, message: 'Body must be JSON { "name", "function", "domain" }' }); }
+  try {
+    return sendJson(res, 200, teamtime.setPerson(body));
+  } catch (e) {
+    return sendJson(res, e.status || 500, { code: e.status || 500, message: e.message });
+  }
+});
+
 app.get('/:file', (req, res, next) => (PAGE_FILE.test(req.params.file) ? servePageFile(res, req.params.file) : next()));
 
 mimikModule.exports = (context, req, res) => {

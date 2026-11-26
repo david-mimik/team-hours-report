@@ -6,7 +6,7 @@
 #   ./scripts/deploy.sh --remove     remove only
 # Env: MIMOE_URL (default http://localhost:8083), INFERENCE_BASE_URI, INFERENCE_MODEL, INFERENCE_API_KEY, WRITE_API_KEY,
 #      and for Team Time: JIRA_BASE_URL, JIRA_EMAIL, JIRA_API_TOKEN, TEMPO_BASE_URL, TEMPO_API_TOKEN, TEAM_PROJECTS,
-#      TEAM_EXTRA_WORKLOGS, TEAM_HISTORY_MONTHS, TEAM_EXCLUDE_RESOLUTION, TEAM_OVERHEAD_EPICS; for the chat: CHAT_ENGINE (claude | local), MUSTER_URL, MUSTER_API_KEY,
+#      TEAM_EXTRA_WORKLOGS, TEAM_HISTORY_MONTHS, TEAM_EXCLUDE_RESOLUTION, TEAM_OVERHEAD_EPICS, TEAM_HOLIDAY_MOVES, TEAM_LEAVE_TICKETS; for the chat: CHAT_ENGINE (claude | local), MUSTER_URL, MUSTER_API_KEY,
 #      CLAUDE_MODEL. Any of them not set in the environment is read from ../.env (gitignored).
 #      Claude Code also needs the mim's MCP endpoint in the gateway, granted to Muster: node scripts/claude-setup.cjs
 set -euo pipefail
@@ -40,11 +40,13 @@ remove() {
 BASE="$NODE_URL/api/$NAME/v1"
 
 upload_ui() { node scripts/upload-ui.cjs "$BASE"; }
+# the people list lives in the mim's storage, which a removal empties: saved before, restored after
+people() { node scripts/people.cjs "$1" "$BASE" || true; }
 
 case "${1:-}" in
-  --remove) remove; exit 0 ;;
+  --remove) people backup; remove; exit 0 ;;
   --ui) upload_ui; exit 0 ;;
-  --redeploy) remove ;;
+  --redeploy) people backup; remove ;;
 esac
 
 [[ -f "$TAR" ]] || { echo "Missing $TAR. Run: npm run build (from the project root)"; exit 1; }
@@ -60,7 +62,7 @@ BODY=$(node -e "
     .filter(l=>/^[A-Z_]+=/.test(l)).map(l=>[l.slice(0,l.indexOf('=')),l.slice(l.indexOf('=')+1)])):{};
   const e=Object.assign({},file,process.env);
   ['INFERENCE_BASE_URI','INFERENCE_MODEL','INFERENCE_API_KEY','WRITE_API_KEY','JIRA_BASE_URL','JIRA_EMAIL','JIRA_API_TOKEN',
-   'TEMPO_BASE_URL','TEMPO_API_TOKEN','TEAM_PROJECTS','TEAM_EXTRA_WORKLOGS','TEAM_HISTORY_MONTHS','TEAM_EXCLUDE_RESOLUTION','TEAM_OVERHEAD_EPICS',
+   'TEMPO_BASE_URL','TEMPO_API_TOKEN','TEAM_PROJECTS','TEAM_EXTRA_WORKLOGS','TEAM_HISTORY_MONTHS','TEAM_EXCLUDE_RESOLUTION','TEAM_OVERHEAD_EPICS','TEAM_HOLIDAY_MOVES','TEAM_LEAVE_TICKETS',
    'CHAT_ENGINE','MUSTER_URL','MUSTER_API_KEY','CLAUDE_MODEL']
     .forEach(k=>{if(e[k])b.env[k]=e[k];});
   console.log(JSON.stringify(b));")
@@ -68,4 +70,5 @@ curl -sf -X POST "$NODE_URL/mcm/v1/mims" -H "$AUTH" -H "Content-Type: applicatio
 
 echo "healthcheck: $(curl -s "$BASE/healthcheck" | head -c 80)"
 upload_ui
+people restore
 echo "report UI:   $BASE/"

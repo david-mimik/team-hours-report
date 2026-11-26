@@ -257,7 +257,7 @@ export function Hours({ data, plist, rg: chosen, today, st, set }: Props) {
           </div>
         </div>
 
-        <div className="verified" style={{ marginTop: 12 }}>✓ Rows, columns and the total add up exactly and match Tempo to the minute{data.snap.excluded?.resolutions.length ? `, worklogs on ${data.snap.excluded.resolutions.slice(0, 2).join(' and ')} tickets left out` : ''}{trimmed ? ` · whole weeks only: ${dd(rg.a)} – ${dd(endShown)}` : ''}{cols.some((c) => c.open) && ` · the current ${st.hcols} is still open`}</div>
+        <div className="verified" style={{ marginTop: 12 }}>✓ Rows, columns and the total add up exactly and match Tempo to the minute{data.snap.excluded?.resolutions.length ? `, worklogs on ${data.snap.excluded.resolutions.slice(0, 2).join(' and ')} tickets left out` : ''}{data.snap.leave ? ', leave (vacation, sick days, statutory holidays) not counted as work' : ''}{trimmed ? ` · whole weeks only: ${dd(rg.a)} – ${dd(endShown)}` : ''}{cols.some((c) => c.open) && ` · the current ${st.hcols} is still open`}</div>
 
         <div className="kpis hk" role="group" aria-label="Summary">
           <div className="panel kpi"><div className="k">Total hours</div><div className="v">{fmtH(grand)}{hU}{delta(grand, pGrand, 'pct')}</div>

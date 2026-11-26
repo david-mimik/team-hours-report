@@ -5,3 +5,4 @@ mim/deploy/
 mim/test/.env
 .env
 .DS_Store
+mim/.people.json

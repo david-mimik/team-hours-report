@@ -11,11 +11,18 @@
 //      TEAM_HISTORY_MONTHS (default 24, so a 12-month period still has a previous period to compare with),
 //      TEAM_EXCLUDE_RESOLUTION (resolutions whose tickets' worklogs are left out, separated by commas; unset: Won't Do,
 //      Duplicate, Declined, Cannot Reproduce, Known Error, Hardware failure, Software failure; "none": none left out),
-//      TEAM_OVERHEAD_EPICS (the first project's epics whose hours are overhead, in Team load).
+//      TEAM_OVERHEAD_EPICS (the first project's epics whose hours are overhead, in Team load),
+//      TEAM_LEAVE_TICKETS (tickets where people log absence: vacation, sick days, statutory holidays; default GOP-65,
+//      GOP-66, GOP-67): their worklogs are not work. They leave logs for leave, and lower the hours Tempo requires that day),
+//      TEAM_HOLIDAY_MOVES ("2026-11-11:2026-11-13;…": a holiday the company moved to another day; each pair swaps the
+//      hours Tempo requires on the two days, for everyone, until Tempo's holiday scheme has the change).
 //
 // Snapshot (v1): { v, asOf, from, to, jiraBase, projects, names: { KEY: project name }, phases,
 //   people: [[name, active]], sprints: [[name, start, end, state]], issues: { KEY: [summary, phase, how] },
 //   logs: [[date, person, KEY, minutes, description]], excluded: { resolutions, worklogs, minutes },
+//   leave: [[date, person, KEY, minutes]] (absence logged on TEAM_LEAVE_TICKETS; not in logs),
+//   domainGuess: { person: [[domain, minutes], …] } (one or two areas each person worked in, the last 6 months),
+//   cats: { KEY: Jira project category ('' when none) },
 //   load: { from, to, req: [[date, person, minutes]], sched: [person],
 //           tickets: { KEY: [summary, epic, fixVersions, epicRelease, isEpic] }, versions: [[name, start, date, released]],
 //           overhead: [epic KEY] } }
@@ -36,6 +43,8 @@ const excludedOf = (v) => (!String(v || '').trim() ? EXCLUDED : /^none$/i.test(S
 const isExcluded = (list, x) => !!(x && x.fields && x.fields.resolution && list.indexOf(x.fields.resolution.name) >= 0);
 
 const uniq = (list) => [...new Set(list)];
+// the first n characters, never half of an emoji (a cut surrogate pair would make the stored JSON invalid UTF-8)
+const cut = (t, n) => { const x = t.slice(0, n), c = x.charCodeAt(x.length - 1); return c >= 0xd800 && c <= 0xdbff ? x.slice(0, -1) : x; };
 const iso = (d) => d.toISOString().slice(0, 10);
 
 // Large values are kept in 256 KB items: KEY:0, KEY:1, ... and KEY:n with the count.
@@ -117,7 +126,7 @@ async function sync() {
   // 3. compact rows
   const people = [];
   const personIx = {};
-  const rows = logs.map((w) => {
+  const allRows = logs.map((w) => {
     const id = w.author && w.author.accountId;
     if (personIx[id] === undefined) {
       personIx[id] = people.length;
@@ -126,24 +135,32 @@ async function sync() {
     const it = byId[String(w.issue && w.issue.id)];
     const key = it ? it.key : `#${w.issue && w.issue.id}`;
     if (!it) out[key] = ['(ticket not visible in Jira)', phases.UNCLASSIFIED, ''];
-    return [w.startDate, personIx[id], key, Math.round((w.timeSpentSeconds || 0) / 60), String(w.description || '').slice(0, 160)];
+    return [w.startDate, personIx[id], key, Math.round((w.timeSpentSeconds || 0) / 60), cut(String(w.description || ''), 160)];
   }).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]));
+  // absence (vacation, sick days, statutory holidays) is not work: kept apart, and taken off the hours required that day
+  const leaveKeys = String(env.TEAM_LEAVE_TICKETS || 'GOP-65,GOP-66,GOP-67').split(',').map((x) => x.trim()).filter(Boolean);
+  const rows = allRows.filter((r) => leaveKeys.indexOf(r[2]) < 0);
+  const leave = allRows.filter((r) => leaveKeys.indexOf(r[2]) >= 0).map((r) => [r[0], r[1], r[2], r[3]]);
 
   // 4. project names, sprints, and Team load: schedules, releases
   const allNames = await atlassian.projectNames(s).catch(() => ({}));
   const names = {};
-  uniq(rows.map((r) => r[2].split('-')[0]).filter((k) => k[0] !== '#')).forEach((k) => { names[k] = allNames[k] || k; });
+  const cats = {};
+  uniq(allRows.map((r) => r[2].split('-')[0]).filter((k) => k[0] !== '#')).forEach((k) => { names[k] = allNames[k] ? allNames[k][0] : k; cats[k] = allNames[k] ? allNames[k][1] : ''; });
   const sprints = (await atlassian.sprints(s, projects[0])).map((x) => [x.name, x.start, x.end, x.state]);
   const overhead = String(env.TEAM_OVERHEAD_EPICS || '').split(',').map((x) => x.trim()).filter(Boolean);
   const loggers = uniq(logs.filter((w) => w.startDate >= loadFrom && w.author && w.author.accountId).map((w) => w.author.accountId));
   const load = await teamLoad(s, loggers, personIx, loadFrom, to);
+  moveHolidays(load.req, env.TEAM_HOLIDAY_MOVES);
+  lessLeave(load.req, leave);
   lap('schedules');
   const rel = await releaseInfo(s, issues.filter((x) => !isExcluded(exclude, x)), projects[0], exclude);
   Object.assign(load, rel, { overhead });
   lap('releases');
   const snapshot = {
-    v: 1, asOf: new Date().toISOString(), from, to, jiraBase: s.jiraBase, projects, names,
-    phases: phases.PHASES, people, sprints, issues: out, logs: rows, excluded, load,
+    v: 1, asOf: new Date().toISOString(), from, to, jiraBase: s.jiraBase, projects, names, cats,
+    phases: phases.PHASES, people, sprints, issues: out, logs: rows, excluded, leave, load,
+    domainGuess: guessDomains(rows, byKey, iso(new Date(now.getTime() - 183 * 864e5))),
   };
   const text = JSON.stringify(snapshot);
   putBig(KEY, text);
@@ -157,8 +174,76 @@ async function sync() {
     projects: Object.keys(byProject).length, sprints: sprints.length, bytes: text.length, hours: Math.round(total / 6) / 10,
     hoursByProject: Object.keys(byProject).sort((a, b) => byProject[b] - byProject[a]).map((k) => ({ project: k, hours: Math.round(byProject[k] / 6) / 10 })),
     excludedWorklogs: excluded.worklogs, excludedHours: Math.round(excluded.minutes / 6) / 10,
+    leaveWorklogs: leave.length, leaveHours: Math.round(leave.reduce((t, r) => t + r[3], 0) / 6) / 10, leaveTickets: leaveKeys,
     loadPeople: loggers.length, loadNoSchedule: loggers.length - load.sched.length, seconds: time,
   };
+}
+
+// A moved holiday: for each "a:b", every person's required minutes on day a and day b are swapped (Tempo still has the
+// holiday on a, the company took it on b).
+function moveHolidays(req, spec) {
+  String(spec || '').split(';').map((x) => x.trim().split(':')).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x[0]) && /^\d{4}-\d{2}-\d{2}$/.test(x[1] || ''))
+    .forEach(([a, b]) => {
+      const at = {};
+      req.forEach((r) => { if (r[0] === a || r[0] === b) at[`${r[1]}|${r[0]}`] = r[2]; });
+      req.forEach((r) => {
+        if (r[0] === a && at[`${r[1]}|${b}`] !== undefined) r[2] = at[`${r[1]}|${b}`];
+        else if (r[0] === b && at[`${r[1]}|${a}`] !== undefined) r[2] = at[`${r[1]}|${a}`];
+      });
+    });
+}
+
+// ---- A person's domains, inferred from the tickets they logged on (the last 6 months, weighted by hours). A ticket says
+// its domain by its Jira components (its own, else its parent's), else by words in its summary (and its parent's),
+// else by its project. A ticket naming several domains splits its hours. Kept: the domain with most hours (8 h or more),
+// and a second one when it has at least 35% of the first one's hours; Delivery & PMO counts only when the other domains
+// have under 8 h or under 30% of the person's hours. Operations (GOP) say nothing about a domain.
+const BY_COMPONENT = [[/ios/i, 'iOS'], [/android/i, 'Android'], [/web/i, 'Web'], [/microservice|backend|edge/i, 'Backend & Edge'],
+  [/data|analytic/i, 'Data & AI'], [/agent|ui mims/i, 'Agents & UI Mims'], [/devops|ci\/cd/i, 'DevOps & Infra'], [/test|quality/i, 'Testing & QA'],
+  [/design/i, 'Design'], [/product|documentation/i, 'Product & Docs'], [/delivery|agile/i, 'Delivery & PMO'], [/sdk|platform/i, 'Platform & SDK']];
+const BY_WORD = [[/\b(ios|swift|iphone|ipad|xcode)\b/i, 'iOS'], [/\b(android|kotlin)\b/i, 'Android'], [/\b(web ?app|frontend|front-end|react|portal|dashboard|browser)\b/i, 'Web'],
+  [/\b(api|backend|back-end|microservices?|endpoint|server|database|swagger)\b/i, 'Backend & Edge'], [/\b(data|analytics|etl|llm|model|baseline|ehr|ingestion|onnx)\b/i, 'Data & AI'],
+  [/\b(agents?|concierge|specialist)\b/i, 'Agents & UI Mims'], [/\b(devops|ci\/cd|deploy|deployment|pipeline|eks|k8s|kubernetes|aws|gcp|infra|infrastructure|vault|cluster|ingress|monitoring)\b/i, 'DevOps & Infra'],
+  [/\b(test|tests|testing|qa|regression|fat|uat|bug ?bash)\b/i, 'Testing & QA'], [/\b(design|ux|figma|prototype|mock-?ups?|wireframes?)\b/i, 'Design'],
+  [/\b(spec|specs|user stor(y|ies)|documentation|docs|prd|requirements|roadmap)\b/i, 'Product & Docs'], [/\b(sprint|planning|scrum|ceremon(y|ies)|retro|stand-?up|pmo)\b/i, 'Delivery & PMO'],
+  [/\b(marketing|website|seo|social|campaign|brand|content|newsletter)\b/i, 'Marketing'], [/\b(sdk|platform|mimoe)\b/i, 'Platform & SDK']];
+const BY_PROJECT = { ITT: 'DevOps & Infra', MW2: 'Marketing', PMOF: 'Delivery & PMO', MIMOE: 'Platform & SDK', BES: 'Backend & Edge', DEVPRT: 'Platform & SDK', FT: 'Testing & QA' };
+function guessDomains(rows, byKey, since) {
+  const memo = {};
+  const ofTicket = (key) => {
+    if (memo[key]) return memo[key];
+    const x = byKey[key], f = (x && x.fields) || {}, parent = f.parent && byKey[f.parent.key];
+    const comps = ((f.components || []).length ? f.components : ((parent && parent.fields.components) || [])).map((c) => c.name);
+    let ds = uniq(comps.map((c) => (BY_COMPONENT.find(([re]) => re.test(c)) || [])[1]).filter(Boolean));
+    if (!ds.length) { const text = `${f.summary || ''} ${(parent && parent.fields.summary) || ''}`; ds = uniq(BY_WORD.filter(([re]) => re.test(text)).map(([, d]) => d)); }
+    if (!ds.length && BY_PROJECT[key.split('-')[0]]) ds = [BY_PROJECT[key.split('-')[0]]];
+    memo[key] = ds;
+    return ds;
+  };
+  const per = {};
+  rows.forEach((r) => {
+    if (r[0] < since || r[2].indexOf('GOP-') === 0) return;
+    const ds = ofTicket(r[2]);
+    ds.forEach((d) => { per[r[1]] = per[r[1]] || {}; per[r[1]][d] = (per[r[1]][d] || 0) + r[3] / ds.length; });
+  });
+  const out = {};
+  Object.keys(per).forEach((p) => {
+    // ceremonies and planning (Delivery & PMO) are everyone's: they name a person's domain only when nothing else does
+    const all = Object.keys(per[p]).map((d) => [d, Math.round(per[p][d])]).sort((a, b) => b[1] - a[1]);
+    const strong = all.filter(([d]) => d !== 'Delivery & PMO');
+    const sum = (l) => l.reduce((t, x) => t + x[1], 0);
+    const top = strong.length && strong[0][1] >= 480 && sum(strong) >= 0.3 * sum(all) ? strong : all;
+    if (!top.length || top[0][1] < 480) return;
+    out[p] = top[1] && top[1][1] >= 0.35 * top[0][1] ? top.slice(0, 2) : top.slice(0, 1);
+  });
+  return out;
+}
+
+// Leave lowers the hours required that day: a day of vacation logged as 8 h requires 8 h less (never below 0).
+function lessLeave(req, leave) {
+  const off = {};
+  leave.forEach((r) => { off[`${r[1]}|${r[0]}`] = (off[`${r[1]}|${r[0]}`] || 0) + r[3]; });
+  req.forEach((r) => { const k = `${r[1]}|${r[0]}`; if (off[k]) r[2] = Math.max(0, r[2] - off[k]); });
 }
 
 // Team load: the hours Tempo requires of each person who logged time over [from, to] (4 schedules read at a time).
@@ -232,6 +317,51 @@ async function releaseInfo(s, issues, main, exclude) {
 
 function raw() {
   return getBig(KEY);
+}
+
+// ---- The people list (Active Projects): each person's function and up to two domains (the areas they work in). One
+// list for everyone, edited on the page. Stored as { people: { name: { function, domains } }, updatedAt }. A person with
+// no domains set gets the ones the sync infers from their tickets (snapshot.domainGuess).
+const PEOPLE = 'teamtime:people';
+// a person can hold up to two functions (e.g. Engineering leadership + Program management); they count once, under the first
+const FUNCTIONS = ['Engineering leadership', 'Program management', 'Product and design', 'Data science', 'Backend (cloud and edge)', 'Client (iOS, Android, web)', 'QA', 'DevOps', 'IT/DevOps (provided)', 'Company level (CTO)', 'Lead', 'Eng', 'Tech Lead', 'Software Architect', 'UX/UI', 'Product Manager', 'Project Manager', 'Marketing'];
+const DOMAINS = ['Backend & Edge', 'iOS', 'Android', 'Web', 'Data & AI', 'Agents & UI Mims', 'Platform & SDK', 'DevOps & Infra', 'Testing & QA', 'Design', 'Product & Docs', 'Delivery & PMO', 'Marketing', 'Operations'];
+function peopleList() {
+  try { return JSON.parse(global.context.storage.getItem(PEOPLE) || '') || { people: {}, updatedAt: null }; } catch (e) { return { people: {}, updatedAt: null }; }
+}
+// A manual split: for people whose time is not in Tempo (e.g. the CTO), entered by hand: { from, to, split: { KEY: % } }.
+// The page turns it into a full-time person's hours (8 h a weekday) from..to; before "from" there is no information.
+function manualOf(m) {
+  if (m === null) return null;
+  if (!m || typeof m !== 'object') return undefined;
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  if (!day.test(m.from || '') || !day.test(m.to || '') || m.from > m.to) throw Object.assign(new Error('manual: from and to (YYYY-MM-DD) are required'), { status: 400 });
+  const split = {};
+  Object.keys(m.split || {}).slice(0, 30).forEach((k) => { const v = Number(m.split[k]); if (/^[A-Z][A-Z0-9]{0,9}$/.test(k) && v > 0 && v <= 100) split[k] = Math.round(v * 10) / 10; });
+  if (!Object.keys(split).length) throw Object.assign(new Error('manual: split needs at least one project, e.g. { "ZR": 26.3 }'), { status: 400 });
+  return { from: m.from, to: m.to, split, note: String(m.note || '').slice(0, 200) };
+}
+
+// one person at a time, so two editors never overwrite each other's other rows; no function, domains or manual split
+// removes them. A body without "manual" keeps the person's manual split; "manual": null removes it.
+function setPerson(body) {
+  const name = String((body && body.name) || '').trim();
+  const fns = uniq((body && (Array.isArray(body.functions) ? body.functions : [body.function])) || []).map((f) => String(f || '')).filter(Boolean).slice(0, 2);
+  const fn = fns[0] || '';
+  const raw = body && (Array.isArray(body.domains) ? body.domains : body.domain ? [body.domain] : []);
+  const doms = uniq((raw || []).map(String).filter(Boolean)).slice(0, 2);
+  if (!name || name.length > 120) throw Object.assign(new Error('name is required'), { status: 400 });
+  if (fns.some((f) => FUNCTIONS.indexOf(f) < 0)) throw Object.assign(new Error(`functions must be from: ${FUNCTIONS.join(', ')}`), { status: 400 });
+  const bad = doms.filter((d) => DOMAINS.indexOf(d) < 0);
+  if (bad.length) throw Object.assign(new Error(`domains must be from: ${DOMAINS.join(', ')}`), { status: 400 });
+  const list = peopleList();
+  const man = manualOf(body && body.manual);
+  const keepMan = man === undefined ? (list.people[name] || {}).manual : man || undefined;
+  if (fn || doms.length || keepMan) list.people[name] = Object.assign(fn ? { function: fn, functions: fns } : {}, doms.length ? { domains: doms } : {}, keepMan ? { manual: keepMan } : {});
+  else delete list.people[name];
+  list.updatedAt = new Date().toISOString();
+  global.context.storage.setItemWithTag(PEOPLE, JSON.stringify(list), TAG);
+  return list;
 }
 
 // --- Server-side tool for the chat agent ---
@@ -333,4 +463,4 @@ async function teamTime({ from, to, groupBy, projects }) {
 
 const handlers = { getTeamTime: teamTime };
 
-module.exports = { sync, raw, tools, handlers };
+module.exports = { sync, raw, tools, handlers, peopleList, setPerson, FUNCTIONS, DOMAINS };

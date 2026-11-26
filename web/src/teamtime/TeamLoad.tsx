@@ -71,6 +71,7 @@ export function TeamLoad({ data, today, st, set }: Props) {
             {r.p.former && <span className="ltag">former</span>}
             {r.remind && <span className="lremind" {...tip('Remind to log', `Logged few hours (below ${LOAD.none}% of required) in each of the last ${LOAD.weeks} full weeks, ${recentLbl}.`)}>🔔 Remind to log</span>}
             {r.weekend > 0 && <span className="ltag">weekends {dur(r.weekend)}</span>}
+            {r.leave > 0 && <span className="ltag" {...tip('Leave in the period', 'Vacation, sick days or statutory holidays logged in Tempo: not counted as work, and taken off the hours required.')}>leave {dur(r.leave)}</span>}
             {!r.schedule && <span className="ltag" {...tip('No schedule in Tempo', `${LOAD.perDay / 60} h a weekday`)}>no schedule</span>}
           </div>
         </td>

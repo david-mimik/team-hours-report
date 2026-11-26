@@ -16,6 +16,8 @@ export type Snapshot = {
   logs: [string, number, string, number, string][];
   // worklogs on tickets with these resolutions (Won't Do, Duplicate, ...) are left out by the sync (absent before it did)
   excluded?: { resolutions: string[]; worklogs: number; minutes: number };
+  // absence logged on the leave tickets (vacation, sick days, statutory holidays): not work, not in logs
+  leave?: [string, number, string, number][];
   // Team load: the team's worklogs in every project and Tempo's required minutes a day, the last 120 days
   load?: {
     from: string; to: string; req: [string, number, number][]; sched: number[];
@@ -212,7 +214,7 @@ export type Split = Record<Cat, number>;
 export type LoadWeek = { a: string; b: string; required: number; logged: number; pct: number; cls: LoadCls; whole: boolean };
 export type LoadRow = {
   p: Person; required: number; logged: number; pct: number; cls: LoadCls; split: Split; projects: Record<string, number>;
-  weeks: LoadWeek[]; recent: LoadWeek[]; remind: boolean; away: boolean; weekend: number; schedule: boolean;
+  weeks: LoadWeek[]; recent: LoadWeek[]; remind: boolean; away: boolean; weekend: number; schedule: boolean; leave: number;
 };
 export type LoadEntry = { date: string; p: number; key: string; proj: string; min: number; summary: string; c: Cat };
 export type Release = { name: string; start: string; date: string; released: boolean };
@@ -254,16 +256,19 @@ export function loadModel(d: Data, a: string, b: string, release: string, sel: S
   const team = new Set(all.filter((e) => sel.has(e.proj)).map((e) => e.p));
   const days: string[] = [];
   for (let x = a; x <= b; x = plusD(x, 1)) days.push(x);
-  const req = new Map<string, number>(), log = new Map<string, number>(), who = new Set<number>();
+  const req = new Map<string, number>(), log = new Map<string, number>(), who = new Set<number>(), off = new Map<string, number>();
   const add = (m: Map<string, number>, k: string, v: number) => m.set(k, (m.get(k) || 0) + v);
   L.req.forEach(([date, p, min]) => { if (date >= a && date <= b && team.has(p)) { add(req, p + '|' + date, min); who.add(p); } });
   const entries = all.filter((e) => e.date >= a && e.date <= b && team.has(e.p));
+  // leave: the sync already took it off Tempo's required hours; a person with no schedule gets it off their 8 h here
+  (d.snap.leave || []).forEach(([date, p, , min]) => { if (date >= a && date <= b && team.has(p)) add(off, p + '|' + date, min); });
   entries.forEach((e) => { add(log, e.p + '|' + e.date, e.min); who.add(e.p); });
   const weekday = (x: string) => DD(x).getUTCDay() % 6 !== 0;
   const weeks: { a: string; b: string; days: string[] }[] = [];
   days.forEach((x) => { if (!weeks.length || DD(x).getUTCDay() === 1) weeks.push({ a: x, b: x, days: [] }); const w = weeks[weeks.length - 1]; w.b = x; w.days.push(x); });
   const rows: LoadRow[] = [...who].map((pi) => d.people[pi]).filter((p) => p && !(p.former && !days.some((x) => log.get(p.i + '|' + x)))).map((p) => {
-    const reqOf = (x: string) => (sched.has(p.i) ? req.get(p.i + '|' + x) || 0 : weekday(x) ? LOAD.perDay : 0), logOf = (x: string) => log.get(p.i + '|' + x) || 0;
+    const reqOf = (x: string) => (sched.has(p.i) ? req.get(p.i + '|' + x) || 0 : weekday(x) ? Math.max(0, LOAD.perDay - (off.get(p.i + '|' + x) || 0)) : 0), logOf = (x: string) => log.get(p.i + '|' + x) || 0;
+    const leave = days.reduce((t, x) => t + (off.get(p.i + '|' + x) || 0), 0);
     const required = days.reduce((t, x) => t + reqOf(x), 0), logged = days.reduce((t, x) => t + logOf(x), 0);
     const weekend = days.reduce((t, x) => t + (reqOf(x) ? 0 : logOf(x)), 0);
     const projects: Record<string, number> = {}, split = zero();
@@ -276,7 +281,7 @@ export function loadModel(d: Data, a: string, b: string, release: string, sel: S
     const recent = wk.filter((w) => w.whole && w.required > 0).slice(-LOAD.weeks);
     const pct = required ? logged / required : 0;
     return {
-      p, required, logged, pct, cls: loadCls(pct), split, projects, weeks: wk, recent, weekend, schedule: sched.has(p.i),
+      p, required, logged, pct, cls: loadCls(pct), split, projects, weeks: wk, recent, weekend, schedule: sched.has(p.i), leave,
       remind: recent.length > 0 && recent.every((w) => w.cls === 'none'), away: logged > 0 && split.x / logged > 0.5,
     };
   });
