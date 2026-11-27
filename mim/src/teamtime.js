@@ -324,7 +324,9 @@ function raw() {
 // no domains set gets the ones the sync infers from their tickets (snapshot.domainGuess).
 const PEOPLE = 'teamtime:people';
 // a person can hold up to two functions (e.g. Engineering leadership + Program management); they count once, under the first
-const FUNCTIONS = ['Engineering leadership', 'Program management', 'Product and design', 'Data science', 'Backend (cloud and edge)', 'Client (iOS, Android, web)', 'QA', 'DevOps', 'IT/DevOps (provided)', 'Company level (CTO)', 'Lead', 'Eng', 'Tech Lead', 'Software Architect', 'UX/UI', 'Product Manager', 'Project Manager', 'Marketing'];
+// the functions of the report: the team's list (Product and design ... DevOps) plus Executive management, Field Application
+// Engineer and Marketing; no two names for the same role
+const FUNCTIONS = ['Executive management', 'Engineering leadership', 'Program management', 'Product and design', 'Data science', 'Backend (cloud and edge)', 'Client (iOS, Android, web)', 'Field Application Engineer', 'QA', 'DevOps', 'Marketing'];
 const DOMAINS = ['Backend & Edge', 'iOS', 'Android', 'Web', 'Data & AI', 'Agents & UI Mims', 'Platform & SDK', 'DevOps & Infra', 'Testing & QA', 'Design', 'Product & Docs', 'Delivery & PMO', 'Marketing', 'Operations'];
 function peopleList() {
   try { return JSON.parse(global.context.storage.getItem(PEOPLE) || '') || { people: {}, updatedAt: null }; } catch (e) { return { people: {}, updatedAt: null }; }

@@ -8,6 +8,7 @@
     "dev": "npm --prefix web run dev",
     "build": "npm --prefix web run build && npm --prefix mim run build && npm --prefix mim run package",
     "deploy": "npm run build && ./mim/scripts/deploy.sh --redeploy",
-    "undeploy": "./mim/scripts/deploy.sh --remove"
+    "undeploy": "./mim/scripts/deploy.sh --remove",
+    "eval:pct": "node evals/percentages.mjs"
   }
 }

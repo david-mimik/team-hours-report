@@ -20,19 +20,19 @@
   --accent:#2f6fde; --accent-soft:#e8f0fd; --warn:#a86a00; --warn-bg:#fdf1d8; --radius:14px;
   /* data colours: the validated categorical palette, fixed order (projects, function families, domain areas), and the two groups */
   --s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a;--s4:#eda100;--s5:#e87ba4;--s6:#008300;--s7:#6250d6;--s8:#e34948;--s-other:#9aa4b2;--g-del:#184f95;--g-int:#8c8578;
-  --tip-bg:#152033;--tip-fg:#fff;
+  --tip-bg:#152033;--tip-fg:#fff;--dim:#5b6b80;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#0f1520; --panel:#171f2c; --soft:#1e2837; --line:#2a3546; --fg:#e8edf5; --fg2:#b9c3d2; --muted:#8c97a8;
   --accent:#6b9cf0; --accent-soft:#1f2d47; --warn:#f0b54a; --warn-bg:#352a12;
   --s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5:#d55181;--s6:#0ca30c;--s7:#9085e9;--s8:#e66767;--s-other:#6b7686;--g-del:#86b6ef;--g-int:#a8a296;
-  --tip-bg:#f4f6fa;--tip-fg:#152033;
+  --tip-bg:#f4f6fa;--tip-fg:#152033;--dim:#9aa8bb;
 }}
 :root[data-theme="dark"]{
   --bg:#0f1520; --panel:#171f2c; --soft:#1e2837; --line:#2a3546; --fg:#e8edf5; --fg2:#b9c3d2; --muted:#8c97a8;
   --accent:#6b9cf0; --accent-soft:#1f2d47; --warn:#f0b54a; --warn-bg:#352a12;
   --s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5:#d55181;--s6:#0ca30c;--s7:#9085e9;--s8:#e66767;--s-other:#6b7686;--g-del:#86b6ef;--g-int:#a8a296;
-  --tip-bg:#f4f6fa;--tip-fg:#152033;
+  --tip-bg:#f4f6fa;--tip-fg:#152033;--dim:#9aa8bb;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -206,7 +206,12 @@ small.fd{font-size:11px;line-height:1.3;color:var(--muted);white-space:normal;ov
 .gr-l.grouped li.grh{margin-top:6px;padding-bottom:2px;border-bottom:1px solid var(--line);font-weight:700}.gr-l.grouped li.grh:first-child{margin-top:0}
 .gr-l.grouped li.grh span{color:var(--fg);text-transform:uppercase;letter-spacing:.04em;font-size:11px}.gr-l.grouped li.grh i{height:5px;border-radius:3px}
 .gr-l.grouped li.gsub{padding-left:10px}
-.gr-svg circle.band:hover{stroke-width:7}.gr-l b{color:var(--fg);font-variant-numeric:tabular-nums;white-space:nowrap}
+.gr-svg circle.band:hover{stroke-width:7}
+/* a function family opens its people */
+.gr-l li.fam{cursor:pointer;border-radius:6px;padding:2px 4px;margin:0 -4px}.gr-l li.fam:hover,.gr-l li.fam.open{background:var(--soft)}.gr-l li.fam:focus-visible{outline:2px solid var(--accent)}
+.gr-l .chv{font-style:normal;color:var(--muted);font-size:10px;margin-left:5px}.gr-svg circle[data-fam]{cursor:pointer}
+.gr-l li.names{display:block;margin:2px 0 6px 17px}.gr-l li.names ul{list-style:none;margin:0;padding:0 0 0 8px;border-left:2px solid var(--line);display:grid;gap:4px}
+.gr-l li.names li{display:block;text-align:left;color:var(--fg);line-height:1.35}.gr-l li.names b{font-weight:600;font-variant-numeric:normal;white-space:normal}.gr-l li.names small{font-size:11px;color:var(--muted);margin-left:6px}.gr-l b{color:var(--fg);font-variant-numeric:tabular-nums;white-space:nowrap}
 .glance .mnote{margin:0;font-size:12.5px;color:var(--fg2)}
 .gfind{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:10px 16px}.gfind summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--fg2)}
 /* tooltip: high-contrast box (dark on light pages, light on dark pages) */
@@ -223,6 +228,41 @@ h1 .per{font-weight:600;color:var(--muted)}
 .hl{margin:8px 0 3px;font-size:20px;font-weight:700;line-height:1.3;max-width:920px;color:var(--fg)}
 .hl2{margin:0 0 6px;font-size:14px;line-height:1.45;color:var(--fg2);max-width:920px}
 .gfind ul{margin:8px 0 2px;padding-left:18px;font-size:14px;line-height:1.6}
+/* project detail: people under their function, each person's share of the project and of their own time */
+.prh{grid-template-columns:minmax(180px,2.2fr) minmax(150px,1.6fr) minmax(90px,1.1fr) 60px 82px minmax(150px,1.6fr) 76px}
+.prh .chev{color:var(--accent);font-weight:600;font-size:12.5px;text-align:right;white-space:nowrap}.pr.open .prh .chev{color:var(--fg2)}
+.who2{max-width:980px}
+.who2 li{grid-template-columns:24px minmax(0,1fr) 72px 58px 92px 92px}
+.who2 li.colh{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--line);padding:2px 0 6px}.who2 li.colh .h{font-size:11px;color:var(--muted)}
+.who2 li.fh{display:flex;align-items:center;gap:8px;margin-top:8px;padding:6px 0 4px;border-bottom:1px solid var(--line)}.who2 li.fh i{width:10px;height:10px;border-radius:3px}
+.who2 li.fh b{font-size:12.5px}.who2 li.fh span{font-size:12px;color:var(--muted)}
+/* Functions bar in the project ranking: each family opens its people on that project */
+.pr:not(.head) .prh .prl{height:12px;gap:2px;background:none}.prh .prl i{cursor:pointer;border-radius:3px}.prh .prl i:hover{filter:brightness(1.12)}.prh .prl i.on{box-shadow:inset 0 0 0 2px var(--fg)}
+.pfn{margin:0 6px 10px;padding:10px 14px;border:1px solid var(--line);border-left:4px solid var(--fc);border-radius:10px;max-width:900px}
+.pfn-h{display:flex;align-items:baseline;gap:10px}.pfn-h b{font-size:13.5px}.pfn-h span{color:var(--muted);font-size:12px}.pfn-h .linkb{margin-left:auto;padding:0 4px;color:var(--muted)}
+.pfn ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:2px}
+.pfn li{display:grid;grid-template-columns:minmax(0,1fr) 70px 120px 120px;gap:10px;align-items:center;padding:4px 0;border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent);font-size:13px}
+.pfn .nm{display:flex;flex-direction:column;min-width:0}.pfn .nm small{font-size:11px;color:var(--muted)}.pfn .h{text-align:right;font-variant-numeric:tabular-nums;color:var(--fg2);font-size:12px;white-space:nowrap}
+@media (max-width:900px){.pfn li{grid-template-columns:1fr 90px}.pfn li .h:nth-child(2),.pfn li .h:nth-child(4){display:none}}
+small.fd.misfit{color:var(--warn)}small.fd.misfit::after{content:" ⚠"}
+@media (max-width:900px){.prh{grid-template-columns:1fr auto 60px 70px}.who2 li{grid-template-columns:22px 1fr 60px}.who2 .bar2,.who2 .hh,.who2 .ht{display:none}.who2 li.colh span:nth-child(2){visibility:hidden}}
+/* function and domain, aligned: function = text, domains = tags; people charts = one neutral card design; colour = projects only */
+.fl{display:block}.dtags{display:flex;flex-wrap:wrap;gap:3px;margin-top:2px}.dtag{display:inline-block;font-size:10.5px;font-weight:500;line-height:1.5;color:var(--fg2);border:1px solid var(--line);border-radius:4px;padding:0 5px;white-space:nowrap;background:var(--panel)}
+small.fd .fl,.sp-who small .fl{color:var(--fg2)}small.fd.misfit .fl{color:var(--warn)}
+.gr-sub{margin:-4px 0 10px;font-size:12px;color:var(--muted)}
+.gd-l .gd-b i{background:var(--dim)}.gd-l li.rk-i{cursor:pointer;border-radius:6px;padding:3px 5px;margin:0 -5px}.gd-l li.rk-i:hover,.gd-l li.rk-i.open{background:var(--soft)}.gd-l li.rk-i:focus-visible{outline:2px solid var(--accent)}
+.gd-l .chv{font-style:normal;color:var(--muted);font-size:10px;margin-left:6px}.gd-names{grid-column:1 / -1}
+.xnames{list-style:none;margin:6px 0 4px;padding:0 0 0 8px;border-left:2px solid var(--line);display:grid;gap:5px}.xnames li{display:block;font-size:12.5px;line-height:1.35;color:var(--fg)}.xnames b{font-weight:600}.xnames small{display:block;font-size:11.5px}.xnames .fl{color:var(--fg2)}
+.pr:not(.head) .prh .prl{height:auto;overflow:visible;background:none;display:flex;flex-wrap:wrap;gap:4px}
+.fchip{font-size:11.5px;font-weight:600;color:var(--fg2);background:var(--soft);border-radius:999px;padding:2px 8px;white-space:nowrap;cursor:pointer}.fchip:hover{color:var(--fg);box-shadow:inset 0 0 0 1px var(--line)}.fchip.on{background:var(--fg);color:var(--panel)}
+.prh{grid-template-columns:minmax(170px,1.8fr) minmax(120px,1.1fr) minmax(220px,2.4fr) 56px 82px minmax(130px,1.4fr) 76px}
+.pfn{border-left-color:var(--fg2)}.pfn li{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.3fr) 64px 100px 100px}.pfn li.colh{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;border-top:0}.pfn .fl{font-size:12.5px;color:var(--fg2)}
+.who2{max-width:1120px}.who2 li{grid-template-columns:24px minmax(120px,1.1fr) minmax(0,1fr) minmax(0,1.3fr) 56px 58px 84px 84px}.who2 .fl{font-size:12.5px;color:var(--fg2)}.who2 li.fh{color:var(--fg)}
+@media (max-width:900px){.who2 li{grid-template-columns:22px 1fr 60px}.who2 .wf,.who2 .wd,.who2 .bar2,.who2 .hh,.who2 .ht{display:none}.pfn li{grid-template-columns:1fr 80px}.pfn li>span:nth-child(2),.pfn li>span:nth-child(3),.pfn li>span:nth-child(4),.pfn li>span:nth-child(6){display:none}.prh{grid-template-columns:1fr auto 60px 70px}}
+#matrix th:first-child,#matrix td:first-child{width:200px;min-width:200px;max-width:200px}#matrix th.tot,#matrix td.tot{left:200px}
+a.gt-link{color:inherit;text-decoration:none;position:relative;cursor:pointer;transition:border-color .15s,box-shadow .15s}a.gt-link:hover{border-color:var(--accent);box-shadow:0 2px 8px rgba(16,24,40,.08)}a.gt-link:focus-visible{outline:2px solid var(--accent)}
+.gt-go{position:absolute;right:12px;top:10px;font-size:13px;color:var(--muted)}a.gt-link:hover .gt-go{color:var(--accent)}
+#projects,#matrix{scroll-margin-top:80px}.pr.psum .prh{cursor:default}.pr.psum .prh:hover{background:none}.pr.psum .pn span{color:var(--muted);font-size:12px}.pr.psum.tot{border-bottom:0}.pr.psum.tot .prh{font-weight:700}.pr.psum.tot .pn b{font-weight:800}html{scroll-behavior:smooth}
 </style>
 </head>
 <body>
@@ -234,16 +274,16 @@ h1 .per{font-weight:600;color:var(--muted)}
       <p class="hl2" id="hl2"></p>
       <div class="asof" id="asof"></div>
     </div>
-    <div class="grp"><a class="btn" href="./">← Team Time</a><button class="btn" id="xlsx" title="Excel workbook: summary, projects, people × projects (% of time and hours)">⇩ Excel</button><button class="btn" id="html" title="One HTML file: the report as shown (at a glance, projects, people × projects), to read or send">⇩ HTML</button><button class="btn" id="theme">◐ Theme</button></div>
+    <div class="grp"><a class="btn" href="./">← Team Time</a><button class="btn" id="xlsx" title="Excel: the report on one sheet; + opens the people behind each line">⇩ Excel</button><button class="btn" id="html" title="One HTML file: the report; click a line to see its people">⇩ HTML</button><button class="btn" id="theme">◐ Theme</button></div>
   </header>
   <div id="app"><div class="panel state">Loading the team’s hours…</div></div>
 </div>
 <script>
 (() => {
   // functions, in the order the table groups them; a person can hold two (counted once, under the first)
-  const ROLES = ['Engineering leadership', 'Program management', 'Product and design', 'Data science', 'Backend (cloud and edge)', 'Client (iOS, Android, web)', 'QA', 'DevOps', 'IT/DevOps (provided)', 'Company level (CTO)', 'Lead', 'Eng', 'Tech Lead', 'Software Architect', 'UX/UI', 'Product Manager', 'Project Manager', 'Marketing', 'Unassigned'];
+  const ROLES = ['Executive management', 'Engineering leadership', 'Program management', 'Product and design', 'Data science', 'Backend (cloud and edge)', 'Client (iOS, Android, web)', 'Field Application Engineer', 'QA', 'DevOps', 'Marketing', 'Unassigned'];
   // engineers get a domain: the area of the product they build
-  const ENG = ['Eng', 'Tech Lead', 'Software Architect'];
+  const ENG = ['Backend (cloud and edge)', 'Client (iOS, Android, web)', 'Data science', 'Field Application Engineer'];
   // domains: the areas a person works in (up to two each); set in the people list, else inferred from their tickets
   const DOMAINS = ['Backend & Edge', 'iOS', 'Android', 'Web', 'Data & AI', 'Agents & UI Mims', 'Platform & SDK', 'DevOps & Infra', 'Testing & QA', 'Design', 'Product & Docs', 'Delivery & PMO', 'Marketing', 'Operations'];
   // domains fold into areas for the overview; every domain wears its area's colour, so the report keeps one colour system
@@ -258,11 +298,12 @@ h1 .per{font-weight:600;color:var(--muted)}
     'Marketing & Digital Presence': 'Internal', 'IT, Internal Support': 'Internal', 'Administrative Operation': 'Internal', 'Ideation & Exploration': 'Internal', 'Z-Retired': 'Excluded' };
   const SUGGEST = { ZR: 'Delivery', FT: 'Delivery', MIM: 'Delivery', MM: 'Delivery', TA00: 'Internal', PMOF: 'Internal', TEST: 'Excluded' };
   // functions fold into families for the overview; every function wears its family's colour
-  const FAMS = [['Engineering', 'var(--s1)', ['Backend (cloud and edge)', 'Client (iOS, Android, web)', 'Eng', 'Data science', 'Tech Lead', 'Software Architect', 'Lead']],
-    ['Product & design', 'var(--s2)', ['Product and design', 'UX/UI', 'Product Manager']], ['QA', 'var(--s3)', ['QA']],
-    ['Leadership & management', 'var(--s4)', ['Engineering leadership', 'Program management', 'Project Manager', 'Company level (CTO)']],
-    ['DevOps & IT', 'var(--s5)', ['DevOps', 'IT/DevOps (provided)']], ['Marketing', 'var(--s6)', ['Marketing']]];
-  const famOf = (f) => (FAMS.find((x) => x[2].includes(f)) || ['Unassigned'])[0];
+  const FAMS = [['Engineering', 'var(--s1)', ['Backend (cloud and edge)', 'Client (iOS, Android, web)', 'Data science', 'Field Application Engineer']],
+    ['Product and design', 'var(--s2)', ['Product and design']], ['QA', 'var(--s3)', ['QA']], ['Executive management', 'var(--s4)', ['Executive management']],
+    ['Engineering leadership', 'var(--s7)', ['Engineering leadership']], ['Program management', 'var(--s8)', ['Program management']],
+    ['DevOps', 'var(--s5)', ['DevOps']], ['Marketing', 'var(--s6)', ['Marketing']]];
+  // people are grouped by their exact (first) function, with the people list's names
+  const famOf = (f) => f || 'Unassigned';
   const RCOL = Object.assign({ Unassigned: 'var(--s-other)' }, ...FAMS.map(([n, c, fs]) => Object.assign({ [n]: c }, ...fs.map((f) => ({ [f]: c })))));
   // a project keeps its colour whatever the period or filter: slots go to the 8 projects with most hours in all the data
   const PCOL = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)', 'var(--s6)', 'var(--s7)', 'var(--s8)'];
@@ -296,11 +337,25 @@ h1 .per{font-weight:600;color:var(--muted)}
   const RKEY = 'active-projects-roles';   // the earlier prototype kept roles in this browser: moved to the mim once
   let roles = {}, roles2 = {}, domains = {}, guess = {}, manual = {}, peopleNote = '';
   const roleOf = (n) => (ROLES.includes(roles[n]) ? roles[n] : 'Unassigned');
-  const funcLabel = (n) => roleOf(n) + (roles2[n] ? ' + ' + roles2[n] : '');
+  // short display names (the people list keeps the full ones)
+  const FNAME = {};   // display names = the people list's names
+  const fname = (f) => FNAME[f] || f;
+  const funcLabel = (n) => fname(roleOf(n)) + (roles2[n] ? ', ' + fname(roles2[n]) : '');
   // a person's domains: the ones set in the people list, else the ones inferred from their tickets (auto)
-  const domsOf = (n) => (domains[n] && domains[n].length ? domains[n] : guess[n] || []);
+  const TECH = ['Backend & Edge', 'iOS', 'Android', 'Web', 'Data & AI', 'Agents & UI Mims', 'Platform & SDK', 'DevOps & Infra', 'Testing & QA'];
+  // the domains a function's MAIN domain can be (leadership functions, not listed, may lead any domain); a second domain is free
+  const FITS = { 'Backend (cloud and edge)': ['Backend & Edge', 'Platform & SDK', 'Agents & UI Mims', 'Data & AI', 'DevOps & Infra'], 'Client (iOS, Android, web)': ['iOS', 'Android', 'Web', 'Agents & UI Mims', 'Platform & SDK'],
+    'Data science': ['Data & AI'], 'Field Application Engineer': TECH, QA: ['Testing & QA'], DevOps: ['DevOps & Infra', 'Operations'],
+    'Product and design': ['Design', 'Product & Docs'], 'Program management': ['Delivery & PMO'], Marketing: ['Marketing', 'Web', 'Design'] };
+  const fits = (f, d) => !FITS[f] || FITS[f].includes(d);
+  // an inferred domain: the ones that fit the function first
+  const domsOf = (n) => { if (domains[n] && domains[n].length) return domains[n]; const g = guess[n] || [], ok = g.filter((d) => fits(roleOf(n), d)); return ok.concat(g.filter((d) => !ok.includes(d))); };
+  const misfit = (n) => { const d = domsOf(n)[0]; return !!d && roleOf(n) !== 'Unassigned' && !fits(roleOf(n), d); };
   const isAuto = (n) => !(domains[n] && domains[n].length) && !!(guess[n] && guess[n].length);
-  const domOf = (n) => domsOf(n).join(' · ');
+  const domOf = (n) => domsOf(n).join(', ');
+  // a person's function (text) and domains (tags): the same two parts everywhere
+  const dtags = (n) => domsOf(n).map((d) => `<span class="dtag">${esc(d)}</span>`).join('');
+  const fdHtml = (n) => `<span class="fl">${esc(funcLabel(n))}</span>${domsOf(n).length ? `<span class="dtags">${dtags(n)}</span>` : ''}`;
   const mainDom = (n) => domsOf(n)[0] || 'No domain yet';
   function applyPeople(list) {
     roles = {}; roles2 = {}; domains = {}; manual = {};
@@ -340,7 +395,7 @@ h1 .per{font-weight:600;color:var(--muted)}
     { v: 'dates', l: 'Dates…' },
   ];
   // opens on Now (this month), in % of each person's time; the toggle switches to hours
-  const S = { period: 'now', from: monthStart(2), to: today, unit: 'pct', grid: true, edit: false, minH: 8, projects: null, people: null, roles: null, groups: null, group: true, open: null, more: {}, exp: new Set(), small: false, rules: false };
+  const S = { period: 'now', from: monthStart(2), to: today, unit: 'pct', grid: true, edit: false, minH: 8, projects: null, people: null, roles: null, groups: null, group: true, open: null, more: {}, exp: new Set(), small: false, rules: false, fopen: null, pfam: null };
 
   let D = null, LAST = null;
   // the data, without the excluded people and projects (they never reach a figure, a filter or an export)
@@ -440,14 +495,17 @@ h1 .per{font-weight:600;color:var(--muted)}
     // shown only when no projects are picked in the filter
     const smallKeys = S.projects ? [] : M.small, smallMin = (p) => smallKeys.reduce((t, k) => t + M.cell(p.i, k), 0);
     const selMin = (p) => sel.reduce((t, x) => t + M.cell(p.i, x.key), 0) + smallMin(p);
-    rows.sort((x, y) => (S.group ? ROLES.indexOf(roleOf(x.name)) - ROLES.indexOf(roleOf(y.name)) : 0) || selMin(y) - selMin(x) || x.name.localeCompare(y.name));
+    rows.sort((x, y) => (S.group ? ROLES.indexOf(famOf(roleOf(x.name))) - ROLES.indexOf(famOf(roleOf(y.name))) : 0) || selMin(y) - selMin(x) || x.name.localeCompare(y.name));
     const working = rows.filter((p) => sel.some((x) => works(p.i, x.key)));
-    const onMany = working.filter((p) => sel.filter((x) => works(p.i, x.key)).length > 1);
+    // splitting time, one definition everywhere (tile, headline, findings, Split time view): 10% or more of their time on a second project
+    const secondShare = (p) => { const v = sel.map((x) => M.cell(p.i, x.key)).concat([smallMin(p)]).sort((x, y) => y - x); return (v[1] || 0) / (M.tot.get(p.i) || 1); };
+    const onMany = working.filter((p) => secondShare(p) >= 0.1);
     const roleCount = (list) => { const c = {}; list.forEach((p) => { const r = roleOf(p.name); c[r] = (c[r] || 0) + 1; }); return ROLES.filter((r) => c[r]).map((r) => [r, c[r]]); };
     const allRoles = roleCount(working), unassigned = rows.filter((p) => roleOf(p.name) === 'Unassigned').length;
     // engineers by domain
     // by domain: each person counted once, under their main domain (the first one)
     const domCount = (list) => { const c = {}; list.forEach((p) => { const d = mainDom(p.name); c[d] = (c[d] || 0) + 1; }); return Object.keys(DCOL).filter((d) => c[d]).map((d) => [d, c[d]]); };
+    const misfits = working.filter((p) => misfit(p.name)).map((p) => p.name);
     const allDoms = domCount(working), noDomain = working.filter((p) => !domsOf(p.name).length).length, autoN = working.filter((p) => isAuto(p.name)).length;
     // the same people over the last 3 months (for joined / left), with the filters of this view
     const pass = (p) => (!S.people || S.people.includes(p.name)) && (!S.roles || S.roles.includes(roleOf(p.name)));
@@ -459,7 +517,10 @@ h1 .per{font-weight:600;color:var(--muted)}
     const optP = PRESETS.map((x) => `<option value="${x.v}"${x.v === S.period ? ' selected' : ''}>${x.l}</option>`).join('');
     // effort in full-time people: hours ÷ the hours one person works in the period (8 h a weekday, up to today)
     let wdays = 0;
-    for (let t = Date.parse(a + 'T00:00:00Z'); t <= Date.parse((b > today ? today : b) + 'T00:00:00Z'); t += 864e5) { const g = new Date(t).getUTCDay(); if (g && g !== 6) wdays++; }
+    // working days up to the last day with data (the sync date): a day not synced yet would lower FTE without less work
+    const synced = (() => { const t = new Date(D.snap.asOf); return isNaN(t) ? today : `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`; })();
+    const wEnd = [b, today, synced].sort()[0];
+    for (let t = Date.parse(a + 'T00:00:00Z'); t <= Date.parse(wEnd + 'T00:00:00Z'); t += 864e5) { const g = new Date(t).getUTCDay(); if (g && g !== 6) wdays++; }
     const fte = (m) => (wdays ? m / (wdays * 480) : 0), f1 = (v) => v.toLocaleString('en-US', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
     // the projects, ranked by hours: headcount, role mix, FTE, share; small ones (one person and under 5% of the hours) folded
     const proj = sel.map((x) => {
@@ -467,9 +528,10 @@ h1 .per{font-weight:600;color:var(--muted)}
       const w = ppl.filter((p) => works(p.i, x.key)), min = ppl.reduce((t, p) => t + M.cell(p.i, x.key), 0);
       const was = w3(x.key), left = was.filter((p) => !w.some((q) => q.i === p.i)), joined = M3 ? w.filter((p) => !was.some((q) => q.i === p.i)) : [];
       const famc = {}; w.forEach((p) => { const f = famOf(roleOf(p.name)); famc[f] = (famc[f] || 0) + 1; });
-      return { x, ppl, w, min, roles: roleCount(w), fams: FAMS.map((y) => y[0]).concat(['Unassigned']).filter((f) => famc[f]).map((f) => [f, famc[f]]), doms: domCount(w), was, left, joined };
+      return { x, ppl, w, min, roles: roleCount(w), fams: ROLES.filter((f) => famc[f]).map((f) => [f, famc[f]]), doms: domCount(w), was, left, joined };
     }).filter((r) => r.min > 0).sort((p, q) => q.min - p.min);
-    const big = proj.filter((r) => r.w.length >= 2 || pct(r.min, totalSel) >= 5), small = proj.filter((r) => !big.includes(r));
+    // every project is listed (none folded away), so the ranking's shares add up to 100% as shown
+    const big = proj, small = [];
     const topMin = proj.length ? proj[0].min : 1, ft = fte(totalSel);
     const showSmall = rows.some((p) => smallMin(p) > 0), nCols = (S.edit ? 4 : 2) + sel.length + (showSmall ? 1 : 0);
     const smallTitle = 'Projects under ' + MIN_PROJECT_H + ' h in the period, not presented: ' + smallKeys.map((k) => `${projectName(k)} (${h1(rows.reduce((t, p) => t + M.cell(p.i, k), 0))} h)`).join(', ');
@@ -480,20 +542,72 @@ h1 .per{font-weight:600;color:var(--muted)}
       + smallKeys.filter((k) => (D.group[k] || 'Internal') === g).reduce((u, k) => u + M.cell(p.i, k), 0), 0);
     const delMin = grpMin('Delivery'), intMin = grpMin('Internal');
     const nDel = sel.filter((x) => x.group === 'Delivery').length, nInt = sel.length - nDel;
+    // PERCENTAGES THAT ADD UP. Every set of shares is rounded with the largest-remainder method, so its parts add up to exactly
+    // its total (100%, or the group's own rounded share); one decimal when a non-zero part would otherwise show 0%. Each figure is
+    // computed once here and shown the same everywhere (headline, rings, ranking, grid, exports).
+    // ROUNDING THAT ADDS UP, with its own check. A set (the shares of one whole) is rounded with the largest-remainder method,
+    // equal parts getting the same figure. It is checked: the parts must add up to the total exactly. If they don't, it retries
+    // with one more decimal (up to 2). Worst case it keeps a result within 0.1 of the total (99.9%–100.1%); if even that fails,
+    // it rounds to one decimal without keeping equal parts equal, which always adds up exactly.
+    const lrTry = (parts, T, ties) => { const tot = parts.reduce((t, x) => t + x, 0), raw = parts.map((x) => (x / tot) * T), fl = raw.map(Math.floor); let rest = T - fl.reduce((t, x) => t + x, 0);
+      if (ties) { const grpOf = {}; parts.forEach((x, i) => { (grpOf[x] = grpOf[x] || []).push(i); });
+        Object.values(grpOf).sort((A, B) => (raw[B[0]] - fl[B[0]]) - (raw[A[0]] - fl[A[0]])).forEach((g) => { if (rest >= g.length && raw[g[0]] - fl[g[0]] > 1e-9) { g.forEach((i) => { fl[i]++; }); rest -= g.length; } }); }
+      else raw.map((x, i) => [x - fl[i], i]).sort((x, y) => y[0] - x[0]).forEach(([, i]) => { if (rest > 0) { fl[i]++; rest--; } });
+      return fl; };
+    // a real part that would read 0 gets the smallest unit, taken from the largest part: only at one decimal or more and for
+    // at most two parts, so the largest moves by 0.1–0.2 at most (otherwise the set goes to the next decimal)
+    const bump = (parts, fl) => { const z = parts.map((x, i) => (x > 0 && fl[i] === 0 ? i : -1)).filter((i) => i >= 0); if (!z.length || z.length > 2) return z.length === 0;
+      const tot = parts.reduce((t, x) => t + x, 0), T = fl.reduce((t, x) => t + x, 0), over = (j) => fl[j] - (parts[j] / tot) * T;
+      z.forEach((i) => { let j = -1; fl.forEach((x, k) => { if (x > 1 && (j < 0 || over(k) > over(j))) j = k; }); if (j >= 0) { fl[j]--; fl[i] = 1; } }); return true; };
+    const lr = (parts, target = 100, minD = 0, maxD = 2) => { const tot = parts.reduce((t, x) => t + x, 0);
+      if (!tot) return { v: parts.map(() => 0), d: minD, exact: true };
+      let near = null;
+      for (let d = minD; d <= maxD; d++) { const f = 10 ** d; if (Math.abs(target * f - Math.round(target * f)) > 1e-6) continue;
+        const fl = lrTry(parts, Math.round(target * f), true);
+        if (parts.some((x, i) => x > 0 && fl[i] === 0) && (d === 0 || !bump(parts, fl))) continue;   // a real part may not read 0
+        const v = fl.map((x) => x / f), sum = v.reduce((t, x) => t + x, 0);
+        if (Math.abs(sum - target) < 1e-6) return { v, d, exact: true };                              // check passed
+        if (!near && Math.abs(sum - target) <= 0.1 + 1e-9) near = { v, d, exact: false }; }         // worst case kept: within 0.1
+      if (near && near.d >= 1) return near;
+      const d = Math.max(minD, 1), f = 10 ** d, fl = lrTry(parts, Math.round(target * f), false); bump(parts, fl); return { v: fl.map((x) => x / f), d, exact: true }; };
+    const fp = (v, d) => (+v).toFixed(d) + '%';
+    // projects first: every project and the small projects of each group, as ONE set adding up to 100%; Delivery and Internal
+    // are then the sums of their parts (so each figure stays within one rounding unit of its exact value, and everything adds up)
+    const smallMinG = (g) => rows.reduce((t, p) => t + smallKeys.filter((k) => (D.group[k] || 'Internal') === g).reduce((u, k) => u + M.cell(p.i, k), 0), 0);
+    const AR = lr(proj.map((r) => r.min).concat([smallMinG('Delivery'), smallMinG('Internal')])), sd = AR.d, r2 = (x) => Math.round(x * 100) / 100;
+    const shareP = Object.fromEntries(proj.map((r, i) => [r.x.key, AR.v[i]])), smallP = { Delivery: AR.v[proj.length], Internal: AR.v[proj.length + 1] };
+    const gP = Object.fromEntries(['Delivery', 'Internal'].map((g) => [g, r2(proj.filter((r) => r.x.group === g).reduce((t, r) => t + shareP[r.x.key], 0) + smallP[g])])), gd = sd, GP = (g) => fp(gP[g], gd);
+    const smallAll = Math.round((smallP.Delivery + smallP.Internal) * 100) / 100, SP = (k) => fp(shareP[k] || 0, sd);
+    // a person's time: their projects shown, small projects, and any other work, adding up to 100%
+    const perP = new Map(), personPct = (p) => { if (!perP.has(p.i)) { const t = M.tot.get(p.i) || 0, vals = sel.map((x) => M.cell(p.i, x.key)), sm = smallMin(p);
+      const r = lr(vals.concat([sm, Math.max(0, t - vals.reduce((u, x) => u + x, 0) - sm)]));
+      perP.set(p.i, { d: r.d, k: Object.fromEntries(sel.map((x, i) => [x.key, r.v[i]])), small: r.v[sel.length], other: r.v[sel.length + 1] }); } return perP.get(p.i); };
+    const PP = (p, k) => { const o = personPct(p); return fp(k === 'small' ? o.small : k === 'other' ? o.other : o.k[k] || 0, o.d); };
+    // a project's hours over its people, adding up to 100%
+    const inP = new Map(), projPct = (r) => { if (!inP.has(r.x.key)) { const l = lr(r.ppl.map((p) => M.cell(p.i, r.x.key))); inP.set(r.x.key, { d: l.d, m: new Map(r.ppl.map((p, i) => [p.i, l.v[i]])) }); } return inP.get(r.x.key); };
+    const OP = (r, p) => { const o = projPct(r); return fp(o.m.get(p.i) || 0, o.d); };
+    const fH = (v) => (+v).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' h';
+    const smallG = (g) => rows.reduce((t, p) => t + smallKeys.filter((k) => (D.group[k] || 'Internal') === g).reduce((u, k) => u + M.cell(p.i, k), 0), 0);
+    const hv = lr(proj.map((r) => r.min).concat([smallG('Delivery'), smallG('Internal')]), Math.round(totalSel / 6) / 10, 1, 1).v;
+    const projH = Object.fromEntries(proj.map((r, i) => [r.x.key, hv[i]])), smallH = Math.round((hv[proj.length] + hv[proj.length + 1]) * 10) / 10;
+    const gH = Object.fromEntries(['Delivery', 'Internal'].map((g, j) => [g, Math.round((proj.filter((r) => r.x.group === g).reduce((t, r) => t + projH[r.x.key], 0) + hv[proj.length + j]) * 10) / 10]));
+    const personH = new Map(); { const v = lr(rows.map((p) => selMin(p)), Math.round(totalSel / 6) / 10, 1, 1).v; rows.forEach((p, i) => personH.set(p.i, v[i])); }
+    const inProjH = new Map(), projHrs = (r) => { if (!inProjH.has(r.x.key)) { const v = lr(r.ppl.map((p) => M.cell(p.i, r.x.key)), projH[r.x.key] || 0, 1, 1).v; inProjH.set(r.x.key, new Map(r.ppl.map((p, i) => [p.i, v[i]]))); } return inProjH.get(r.x.key); };
+    Object.assign(LAST, { lr, fp, gP, gd, shareP, sd, smallP, smallAll, personPct, projPct, fH, projH, smallH, gH, personH, projHrs });
     // the answer first: what a leader would otherwise add up from the columns
     const share = (v) => (totalSel ? v / totalSel : 0), words = (f) => (f > 0.5 ? 'over half' : f >= 1 / 3 ? 'over a third' : f >= 0.25 ? 'over a quarter' : '');
     const findings = [];
     // people entered by hand: say so, and say when the period starts before their information does
     const mn = manualNames(), mFrom = mn.length ? mn.map((n) => manual[n].from).sort()[0] : null;
     const manualNote = mn.length ? `${esc(mn.join(' and '))}: time entered manually (a split by project, as full-time)${a < mFrom ? `; <b>no information before ${dd(mFrom)}</b>` : ''}.` : '';
-    if (totalSel && nDel && nInt) findings.push(`<b>${pct(delMin, totalSel)}%</b> of effort is on <b>Delivery</b>, <b>${pct(intMin, totalSel)}%</b> on <b>Internal</b> work.`);
+    if (totalSel && nDel && nInt) findings.push(`<b>${GP('Delivery')}</b> of effort is on <b>Delivery</b>, <b>${GP('Internal')}</b> on <b>Internal</b> work.`);
     else if (totalSel) findings.push(`All the effort shown is <b>${nDel ? 'Delivery' : 'Internal'}</b> work (${h1(totalSel)} h).`);
-    if (proj[0]) { const f = share(proj[0].min); findings.push(`<b>${esc(projectName(proj[0].x.key))}</b> takes ${words(f) ? `<b>${words(f)}</b> of the team’s hours (${Math.round(100 * f)}%)` : `<b>${Math.round(100 * f)}%</b> of the team’s hours`}${(() => { const nx = proj.find((r) => r !== proj[0] && r.x.group === proj[0].x.group); return nx ? `; the next ${proj[0].x.group} project is ${esc(projectName(nx.x.key))} (${Math.round(100 * share(nx.min))}%)` : ''; })()}.`); }
+    if (proj[0]) { const f = share(proj[0].min); findings.push(`<b>${esc(projectName(proj[0].x.key))}</b> takes ${words(f) ? `<b>${words(f)}</b> of the team’s hours (${SP(proj[0].x.key)})` : `<b>${SP(proj[0].x.key)}</b> of the team’s hours`}${(() => { const nx = proj.find((r) => r !== proj[0] && r.x.group === proj[0].x.group); return nx ? `; the next ${proj[0].x.group} project is ${esc(projectName(nx.x.key))} (${SP(nx.x.key)})` : ''; })()}.`); }
     const topInt = proj.filter((r) => r.x.group === 'Internal')[0];
-    if (topInt && nDel) findings.push(`The biggest Internal effort is <b>${esc(projectName(topInt.x.key))}</b> (${Math.round(100 * share(topInt.min))}% of hours).`);
+    if (topInt && nDel) findings.push(`The biggest Internal effort is <b>${esc(projectName(topInt.x.key))}</b> (${SP(topInt.x.key)} of hours).`);
     if (working.length) {
       const d = was3 ? working.length - was3.size : null;
-      findings.push(`<b>${working.length} people</b> are on these projects ${S.period === 'now' ? 'now' : 'in the period'}${d !== null ? ` (${d === 0 ? 'as many as' : `<b>${Math.abs(d)} ${d > 0 ? 'more' : 'fewer'}</b> than`} last month)` : ''}; <b>${onMany.length}</b> split their time across two or more.`);
+      findings.push(`<b>${working.length} people</b> are on these projects ${S.period === 'now' ? 'now' : 'in the period'}${d !== null ? ` (${d === 0 ? 'as many as' : `<b>${Math.abs(d)} ${d > 0 ? 'more' : 'fewer'}</b> than`} last month)` : ''}; <b>${onMany.length}</b> split their time (10% or more on a second project).`);
     }
     // HEADLINE: the answer in one sentence (where the effort goes, how concentrated), then what changed since last month
     const PV = M3 ? (() => {
@@ -504,14 +618,14 @@ h1 .per{font-weight:600;color:var(--muted)}
       return { min, tot, nProj: ps.length, fte: wd ? tot / (wd * 480) : 0 };
     })() : null;
     const P100 = (v) => Math.round(100 * v);
-    const frac = (f) => (Math.abs(f - 0.75) <= 0.04 ? 'three-quarters' : Math.abs(f - 2 / 3) <= 0.04 ? 'two-thirds' : Math.abs(f - 0.5) <= 0.05 ? 'half' : Math.abs(f - 1 / 3) <= 0.03 ? 'a third' : Math.abs(f - 0.25) <= 0.03 ? 'a quarter' : P100(f) + '%');
+    const frac = (f) => (Math.abs(f - 0.75) <= 0.04 ? 'three-quarters' : Math.abs(f - 2 / 3) <= 0.04 ? 'two-thirds' : Math.abs(f - 0.5) <= 0.05 ? 'half' : Math.abs(f - 1 / 3) <= 0.03 ? 'a third' : Math.abs(f - 0.25) <= 0.03 ? 'a quarter' : SP(proj[0].x.key));
     let headline;
     if (!totalSel) headline = 'No hours logged on these projects in the period.';
     else {
       const fd = delMin / totalSel, f0 = proj[0] ? share(proj[0].min) : 0;
-      headline = nDel && nInt ? (fd > 0.6 ? `Most of the team’s effort goes to Delivery (${P100(fd)}%)` : fd >= 0.4 ? `Effort is split between Delivery (${P100(fd)}%) and Internal (${100 - P100(fd)}%)` : `Only ${P100(fd)}% of the team’s effort goes to Delivery`)
+      headline = nDel && nInt ? (fd > 0.6 ? `Most of the team’s effort goes to Delivery (${GP('Delivery')})` : fd >= 0.4 ? `Effort is split between Delivery (${GP('Delivery')}) and Internal (${GP('Internal')})` : `Only ${GP('Delivery')} of the team’s effort goes to Delivery`)
         : `All the effort shown is ${nDel ? 'Delivery' : 'Internal'} work`;
-      headline += proj.length < 2 ? '.' : f0 >= 0.4 ? `, and ${proj[0].x.name} alone takes ${frac(f0)} of the total.` : `; the top 3 projects take ${P100(proj.slice(0, 3).reduce((t, r) => t + share(r.min), 0))}%.`;
+      headline += proj.length < 2 ? '.' : f0 >= 0.4 ? `, and ${proj[0].x.name} alone takes ${frac(f0)} of the total.` : `; the top 3 projects take ${fp(proj.slice(0, 3).reduce((t, r) => t + (shareP[r.x.key] || 0), 0), sd)}.`;
     }
     const sig = [];
     if (totalSel) {
@@ -530,26 +644,34 @@ h1 .per{font-weight:600;color:var(--muted)}
     }
     const avatars = (list) => list.slice(0, 6).map((p) => `<span class="av sm" style="background:${p.color}" title="${esc(p.name)} · ${esc(roleOf(p.name))}">${esc(initials(p.name))}</span>`).join('') + (list.length > 6 ? `<span class="av sm more">+${list.length - 6}</span>` : '');
     const projRow = (r) => {
-      const open = S.exp.has(r.x.key), sh = pct(r.min, totalSel);
+      const open = S.exp.has(r.x.key);
       return `<div class="pr${open ? ' open' : ''}" style="--c:${r.x.color}">
         <button class="prh" data-exp="${esc(r.x.key)}" aria-expanded="${open}">
           <span class="pn" title="Jira key ${esc(r.x.key)} · ${esc(r.x.group)}"><i></i><b>${esc(r.x.name)}</b></span>
           <span class="pp"><b>${r.w.length}</b>${M3 ? `<small class="p3" title="Last month: ${r.was.length} people${r.left.length ? ' · left: ' + esc(r.left.map((p) => p.name).join(', ')) : ''}${r.joined.length ? ' · joined: ' + esc(r.joined.map((p) => p.name).join(', ')) : ''}">${r.was.length} last mo${r.left.length ? ` · <span class="lft">−${r.left.length}</span>` : ''}${r.joined.length ? ` · <span class="jnd">+${r.joined.length}</span>` : ''}</small>` : ''}</span>
-          <span class="prl" title="${esc(r.fams.map(([k, n]) => `${k} ${n}`).join(' · ') || 'nobody above the threshold')}">${r.fams.map(([k, n]) => `<i style="flex:${n};background:${RCOL[k]}"></i>`).join('') || '<em>—</em>'}</span>
+          <span class="prl">${(() => { const fs = r.fams.slice().sort((u, v) => v[1] - u[1]), rest = fs.slice(3); return fs.slice(0, 3).map(([k, n]) => `<b class="fchip${S.pfam === r.x.key + '|' + k ? ' on' : ''}" data-pfam="${esc(r.x.key + '|' + k)}" data-tip="${esc(k)}: ${n} ${n === 1 ? 'person' : 'people'} · click for the names">${esc(k)} ${n}</b>`).join('') + (rest.length ? `<b class="fchip more" data-tip="${esc(rest.map(([k, n]) => `${k} ${n}`).join(' · '))}">+${rest.length}</b>` : '') || '<em>—</em>'; })()}</span>
           <span class="pf">${f1(fte(r.min))}</span>
-          <span class="ph2">${h1(r.min)} h</span>
-          <span class="ps"><span class="sbar"><i style="width:${(100 * r.min) / topMin}%"></i></span><b>${sh < 1 && r.min ? '<1' : sh}%</b></span>
-          <span class="chev">${open ? '▾' : '▸'}</span>
+          <span class="ph2">${fH(projH[r.x.key])}</span>
+          <span class="ps"><span class="sbar"><i style="width:${(100 * r.min) / topMin}%"></i></span><b>${SP(r.x.key)}</b></span>
+          <span class="chev">${open ? 'Hide ▾' : 'People ▸'}</span>
         </button>
-        ${open ? `<div class="prd">${(() => {
-            // the project's hours by function (each person under their first function)
-            const fm = {}, fp = {}, fn = {}; r.w.forEach((p) => { const f = famOf(roleOf(p.name)); fm[f] = (fm[f] || 0) + M.cell(p.i, r.x.key); fp[f] = (fp[f] || 0) + 1; (fn[f] = fn[f] || new Set()).add(roleOf(p.name)); });
-            const tw = Object.values(fm).reduce((t, v) => t + v, 0) || 1, fl = FAMS.map((x) => x[0]).concat(['Unassigned']).filter((f) => fm[f]).sort((x, y) => fm[y] - fm[x]);
-            return fl.length ? `<div class="fbar">${fl.map((f) => `<i style="flex:${fm[f]};background:${RCOL[f]}" title="${esc(f)} (${esc([...fn[f]].join(', '))}): ${fp[f]} ${fp[f] === 1 ? 'person' : 'people'} · ${Math.round((100 * fm[f]) / tw)}% of ${esc(r.x.name)}'s hours (${h1(fm[f])} h)"></i>`).join('')}</div>
-              <div class="flegend">${fl.map((f) => `<span><i style="background:${RCOL[f]}"></i>${esc(f)} <b>${Math.round((100 * fm[f]) / tw)}%</b> <small>${fp[f]}</small></span>`).join('')}</div>` : '';
-          })()}
+        ${S.pfam && S.pfam.startsWith(r.x.key + '|') ? (() => {
+          // one function family on this project: its people (counted ones, from the threshold), as in People by function
+          const fam = S.pfam.slice(r.x.key.length + 1), list = r.w.filter((p) => famOf(roleOf(p.name)) === fam).sort((p, q) => M.cell(q.i, r.x.key) - M.cell(p.i, r.x.key));
+          return `<div class="pfn"><div class="pfn-h"><b>${esc(fam)} on ${esc(r.x.name)}</b><span>${list.length} ${list.length === 1 ? 'person' : 'people'}</span><button class="linkb" data-pfam="${esc(S.pfam)}" aria-label="Close">✕</button></div>
+            <ul><li class="colh"><span>Person</span><span>Function</span><span>Domain</span><span class="h">Hours</span><span class="h">Of ${esc(r.x.name)}</span><span class="h">Of their time</span></li>${list.map((p) => { const v = M.cell(p.i, r.x.key), t = M.tot.get(p.i) || 0; return `<li><span class="nm"><b>${esc(p.name)}${isManual(p.name) ? ' <span class="mtag">manual</span>' : ''}</b></span><span class="fl">${esc(funcLabel(p.name))}</span><span class="dtags">${dtags(p.name)}</span><span class="h">${fH(projHrs(r).get(p.i) || 0)}</span><span class="h"><b>${OP(r, p)}</b></span><span class="h">${PP(p, r.x.key)}</span></li>`; }).join('')}</ul></div>`;
+        })() : ''}
+        ${open ? `<div class="prd">
           ${r.left.length ? `<div class="note lftn">Not on it this month (worked on it last month): ${esc(r.left.map((p) => p.name).join(', '))}</div>` : ''}
-          <ul class="who2">${r.ppl.map((p) => { const v = M.cell(p.i, r.x.key), t = M.tot.get(p.i) || 0; return `<li class="${works(p.i, r.x.key) ? '' : 'dim'}" title="${esc(p.name)}: ${h1(v)} h · ${pct(v, r.min)}% of ${esc(r.x.name)}'s hours · ${pct(v, t)}% of their time${isManual(p.name) ? ' · entered manually' : ''}"><span class="av sm" style="background:${p.color}">${esc(initials(p.name))}</span><span class="nm"><b>${esc(p.name)}${isManual(p.name) ? ' <span class="mtag">manual</span>' : ''}</b><span class="rl" style="--r:${RCOL[roleOf(p.name)]}">${esc(funcLabel(p.name))}${domOf(p.name) ? ' · ' + esc(domOf(p.name)) : ''}</span></span><span class="bar2"><i style="width:${(100 * v) / (M.cell(r.ppl[0].i, r.x.key) || 1)}%"></i></span><span class="h">${h1(v)} h</span><span class="h"><b>${pct(v, r.min)}%</b> of ${esc(r.x.name)}</span></li>`; }).join('')}</ul>
+          <ul class="who2">${(() => {
+            // the project's people under their function family (most hours first): what each does, and how much of the project and of their own time it is
+            const top = M.cell(r.ppl[0].i, r.x.key) || 1, byF = {}, hF = {};
+            r.ppl.forEach((p) => { const f = famOf(roleOf(p.name)); (byF[f] = byF[f] || []).push(p); hF[f] = (hF[f] || 0) + M.cell(p.i, r.x.key); });
+            const person = (p) => { const v = M.cell(p.i, r.x.key), t = M.tot.get(p.i) || 0;
+              return `<li class="${works(p.i, r.x.key) ? '' : 'dim'}" title="${esc(p.name)}: ${fH(projHrs(r).get(p.i) || 0)} · ${OP(r, p)} of ${esc(r.x.name)}'s hours · ${PP(p, r.x.key)} of their time${isManual(p.name) ? ' · entered manually' : ''}"><span class="av sm" style="background:${p.color}">${esc(initials(p.name))}</span><span class="nm"><b>${esc(p.name)}${isManual(p.name) ? ' <span class="mtag">manual</span>' : ''}</b></span><span class="fl wf">${esc(funcLabel(p.name))}</span><span class="dtags wd">${dtags(p.name)}</span><span class="bar2"><i style="width:${(100 * v) / top}%"></i></span><span class="h hh">${fH(projHrs(r).get(p.i) || 0)}</span><span class="h hp"><b>${OP(r, p)}</b></span><span class="h ht">${PP(p, r.x.key)}</span></li>`; };
+            return `<li class="colh"><span></span><span>Person</span><span class="wf">Function</span><span class="wd">Domain</span><span></span><span class="h hh">Hours</span><span class="h hp">Of ${esc(r.x.name)}</span><span class="h ht">Of their time</span></li>`
+              + ROLES.filter((f) => byF[f]).sort((x, y) => hF[y] - hF[x]).map((f) => `<li class="fh"><b>${esc(f)}</b><span>${byF[f].length} ${byF[f].length === 1 ? 'person' : 'people'} · ${(() => { const o = projPct(r); return fp(Math.round(byF[f].reduce((u, q) => u + (o.m.get(q.i) || 0), 0) * 100) / 100, o.d); })()} of ${esc(r.x.name)}’s hours</span></li>` + byF[f].map(person).join('')).join('');
+          })()}</ul>
           ${r.ppl.length > r.w.length ? `<div class="note">Greyed: under ${S.minH} h on ${esc(r.x.name)}, not counted in its ${r.w.length} people.</div>` : ''}</div>` : ''}
       </div>`;
     };
@@ -568,7 +690,7 @@ h1 .per{font-weight:600;color:var(--muted)}
             <ul><li><b>Now</b>: this month so far; during a month’s first 7 days, the previous month too. Compared with last month (who joined, who left, effort and shares).</li><li><b>Groups</b>: from the Jira project category: Delivery (client solutions, cloud & edge, mobile, developer tooling), Internal (IT, administration, PMO, exploration, marketing). The table shows Delivery first, then Internal, each from most to fewest hours. Projects with no category: ${Object.entries(SUGGEST).map(([k, g]) => `${esc(projectName(k))} ${g}`).join(', ')}.</li><li><b>Active project</b>: at least ${MIN_PROJECT_H} h logged in the period; projects with less are not presented.</li><li><b>Active member</b>: active in Jira, with hours in the period. Deactivated accounts are left out entirely.</li><li><b>FTE</b>: hours ÷ ${wdays} working days × 8 h (one full-time person in the period).</li><li><b>% of time</b>: hours on the project ÷ all the person’s hours in the period, every project.</li><li>Hours: exact Tempo worklogs, Won’t Do and duplicate tickets left out. Leave (vacation, sick days, statutory holidays) is not work: it counts in no project, FTE or %.</li><li><b>Left out of this report</b>: ${EXCLUDE_PEOPLE.join(', ')} (another company); projects ${EXCLUDE_PROJECTS.map((k) => esc(projectName(k))).join(', ')}.</li></ul></div>` : ''}</div>
       </div>
 
-      ${unassigned || noDomain ? `<div class="dq">${unassigned ? `<span class="dqchip">⚠ ${unassigned} ${unassigned === 1 ? 'person has' : 'people have'} no function</span>` : ''}${noDomain ? `<span class="dqchip">⚠ ${noDomain} ${noDomain === 1 ? 'person has' : 'people have'} no domain</span>` : ''}<span>the breakdowns are incomplete until they do.</span><a href="#matrix">Set them ↓</a><span class="note">Saved in the people list, for everyone.${peopleNote ? ' ' + esc(peopleNote) : ''}</span></div>` : peopleNote ? `<div class="dq"><span class="note">${esc(peopleNote)}</span></div>` : ''}
+      ${unassigned || noDomain || misfits.length ? `<div class="dq">${misfits.length ? `<span class="dqchip" title="${esc(misfits.join(', '))}">⚠ ${misfits.length === 1 ? esc(misfits[0]) + '’s' : misfits.length + ' people’s'} main domain doesn’t fit the function</span>` : ''}${unassigned ? `<span class="dqchip">⚠ ${unassigned} ${unassigned === 1 ? 'person has' : 'people have'} no function</span>` : ''}${noDomain ? `<span class="dqchip">⚠ ${noDomain} ${noDomain === 1 ? 'person has' : 'people have'} no domain</span>` : ''}<span>${unassigned || noDomain ? 'the breakdowns are incomplete until they do.' : ''}</span><a href="#matrix">Set them ↓</a><span class="note">Saved in the people list, for everyone.${peopleNote ? ' ' + esc(peopleNote) : ''}</span></div>` : peopleNote ? `<div class="dq"><span class="note">${esc(peopleNote)}</span></div>` : ''}
 
       ${(() => {
         // AT A GLANCE: the answer first, as numbers and rings; the written findings stay one click away
@@ -579,65 +701,76 @@ h1 .per{font-weight:600;color:var(--muted)}
           projects: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
           shared: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 11l7.6-3.8M8.2 13l7.6 3.8"/>',
         };
-        const tile = (ic, label, value, unit, sub, delta) => `<div class="gt"><span class="gt-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[ic]}</svg></span>
-          <span class="gt-b"><span class="gt-k">${label}</span><span class="gt-v">${value}${unit ? `<small>${unit}</small>` : ''}${delta || ''}</span><span class="gt-s">${sub}</span></span></div>`;
+        const tile = (ic, label, value, unit, sub, delta, href, view) => `<${href ? `a href="${href}"${view ? ` data-view="${view}"` : ''} title="${href === '#projects' ? 'Go to Who is working on each project' : view === 'sum' ? 'Go to People × projects: who splits their time' : 'Go to People × projects'}"` : 'div'} class="gt${href ? ' gt-link' : ''}"><span class="gt-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[ic]}</svg></span>
+          <span class="gt-b"><span class="gt-k">${label}</span><span class="gt-v">${value}${unit ? `<small>${unit}</small>` : ''}${delta || ''}</span><span class="gt-s">${sub}</span></span>${href ? '<span class="gt-go" aria-hidden="true">↓</span>' : ''}</${href ? 'a' : 'div'}>`;
         const dlt = (d, f) => (d === null || d === undefined || Math.abs(d) < 0.05 ? '' : `<span class="gt-d ${d > 0 ? 'up' : 'down'}" title="Against last month">${d > 0 ? '▲ ' : '▼ '}${f ? f(Math.abs(d)) : Math.abs(d)}</span>`);
         // a ring: slices with a 2px surface gap, the headline in the centre, a legend with every value (identity never by colour alone)
         // bands (optional): groups of consecutive slices, drawn as a thin outer ring and as headers in the legend
-        const ring = (title, slices, big, small, fmt, bands) => {
+        // who (optional): slice name → its people; a slice and its legend row then open the names below the row
+        const ring = (title, slices, big, small, fmt, bands, who) => {
           const tot = slices.reduce((t, x) => t + x.v, 0) || 1, R = 44, C = 2 * Math.PI * R, gap = slices.filter((x) => x.v > 0).length > 1 ? 2 : 0;
           const arc = (list, r, w, cls) => { const c = 2 * Math.PI * r, g = list.filter((x) => x.v > 0).length > 1 ? 2 : 0; let off = 0;
-            return list.filter((x) => x.v > 0).map((x) => { const len = (x.v / tot) * c, el = `<circle r="${r}" cx="60" cy="60" fill="none" stroke="${x.c}" stroke-width="${w}"${cls ? ` class="${cls}"` : ''} stroke-dasharray="${Math.max(0, len - g)} ${c}" stroke-dashoffset="${-off}" transform="rotate(-90 60 60)" data-tip="${esc(x.n)}: ${fmt(x)}"></circle>`; off += len; return el; }).join(''); };
-          const item = (x, cls) => `<li${cls ? ` class="${cls}"` : ''} data-tip="${esc(x.n)}: ${fmt(x)}"><i style="background:${x.c}"></i><span>${esc(x.n)}</span><b>${fmt(x)}</b></li>`;
+            return list.filter((x) => x.v > 0).map((x) => { const len = (x.v / tot) * c, el = `<circle r="${r}" cx="60" cy="60" fill="none" stroke="${x.c}" stroke-width="${w}"${cls ? ` class="${cls}"` : ''} stroke-dasharray="${Math.max(0, len - g)} ${c}" stroke-dashoffset="${-off}" transform="rotate(-90 60 60)" data-tip="${esc(x.n)}: ${fmt(x)}${who && who[x.n] ? ' · click for the names' : ''}"${who && who[x.n] ? ` data-fam="${esc(x.n)}"` : ''}></circle>`; off += len; return el; }).join(''); };
+          const item = (x, cls) => { const ppl = who && who[x.n], open = ppl && S.fopen === x.n;
+            return `<li class="${[cls, ppl ? 'fam' : '', open ? 'open' : ''].filter(Boolean).join(' ')}"${ppl ? ` data-fam="${esc(x.n)}" role="button" tabindex="0" aria-expanded="${!!open}"` : ` data-tip="${esc(x.n)}: ${fmt(x)}"`}><i style="background:${x.c}"></i><span>${esc(x.n)}${ppl ? `<em class="chv">${open ? '▾' : '▸'}</em>` : ''}</span><b>${fmt(x)}</b></li>`
+              + (open ? `<li class="names"><ul>${ppl.map((q) => `<li><b>${esc(q.name)}</b>${q.sub && q.sub !== x.n ? `<small>${esc(q.sub)}</small>` : ''}</li>`).join('')}</ul></li>` : ''); };
           const legend = bands ? bands.filter((g) => g.v > 0).map((g) => item(g, 'grh') + slices.filter((x) => x.v > 0 && x.g === g.n).map((x) => item(x, 'gsub')).join('')).join('') : slices.filter((x) => x.v > 0).map((x) => item(x)).join('');
           return `<div class="gr"><h3>${title}</h3><div class="gr-b"><svg viewBox="0 0 120 120" class="gr-svg" role="img" aria-label="${esc(title)}"><circle r="${R}" cx="60" cy="60" fill="none" stroke="var(--soft)" stroke-width="15"/>${arc(slices, R, 15)}${bands ? arc(bands.filter((g) => g.v > 0), 56, 5, 'band') : ''}
             <text x="60" y="58" text-anchor="middle" class="gr-big">${big}</text><text x="60" y="75" text-anchor="middle" class="gr-small">${esc(small)}</text></svg>
             <ul class="gr-l${bands ? ' grouped' : ''}">${legend}</ul></div></div>`;
         };
-        const pctOf = (v, t) => Math.round((100 * v) / (t || 1)) + '%';
         // 1. effort by group
-        const gSl = [{ n: 'Delivery', v: delMin, c: 'var(--g-del)' }, { n: 'Internal', v: intMin, c: 'var(--g-int)' }];
+        const gSl = [{ n: 'Delivery', v: delMin, c: 'var(--g-del)', p: GP('Delivery'), hh: fH(gH.Delivery) }, { n: 'Internal', v: intMin, c: 'var(--g-int)', p: GP('Internal'), hh: fH(gH.Internal) }];
         // 2. effort by project: the top 5, the rest as Other
         const top = proj.slice(0, 5);
         const pSl = [['Delivery', delMin], ['Internal', intMin]].flatMap(([g, gm]) => { const mine = top.filter((r) => r.x.group === g), rest = Math.max(0, gm - mine.reduce((t, r) => t + r.min, 0));
-          return mine.map((r) => ({ n: r.x.name, v: r.min, c: r.x.color, g })).concat(rest > 0 ? [{ n: `Other ${g} projects`, v: rest, c: 'var(--s-other)', g }] : []); });
-        const pBands = [{ n: 'Delivery', v: delMin, c: 'var(--g-del)' }, { n: 'Internal', v: intMin, c: 'var(--g-int)' }];
+          const restP = Math.round((gP[g] - mine.reduce((t, r) => t + (shareP[r.x.key] || 0), 0)) * 100) / 100;
+          return mine.map((r) => ({ n: r.x.name, v: r.min, c: r.x.color, g, p: SP(r.x.key), hh: fH(projH[r.x.key]) })).concat(rest > 0 ? [{ n: `Other ${g} projects`, v: rest, c: 'var(--s-other)', g, p: fp(restP, sd), hh: fH(Math.round((gH[g] - mine.reduce((t, r) => t + projH[r.x.key], 0)) * 10) / 10) }] : []); });
+        const pBands = [{ n: 'Delivery', v: delMin, c: 'var(--g-del)', p: GP('Delivery'), hh: fH(gH.Delivery) }, { n: 'Internal', v: intMin, c: 'var(--g-int)', p: GP('Internal'), hh: fH(gH.Internal) }];
         // 3. people by function family, 4. by domain area (each person once: first function, main domain)
         const fc = {}; working.forEach((p) => { const f = famOf(roleOf(p.name)); fc[f] = (fc[f] || 0) + 1; });
-        const fSl = FAMS.map(([n, c]) => ({ n, v: fc[n] || 0, c })).concat(fc.Unassigned ? [{ n: 'Unassigned', v: fc.Unassigned, c: 'var(--s-other)' }] : []);
+        const fSl = ROLES.filter((n) => fc[n]).map((n) => ({ n, v: fc[n], c: RCOL[n] || 'var(--s-other)' }));
         const ac = {}; working.forEach((p) => { const d = areaOf(mainDom(p.name)); ac[d] = (ac[d] || 0) + 1; });
         const aSl = DAREAS.map(([n, c]) => ({ n, v: ac[n] || 0, c })).concat(ac['No domain yet'] ? [{ n: 'No domain yet', v: ac['No domain yet'], c: 'var(--s-other)' }] : []);
-        // people by domain: areas ranked by people, a bar each, the exact domains under it
-        const dc = {}; working.forEach((p) => { const d = mainDom(p.name); dc[d] = (dc[d] || 0) + 1; });
-        const aRank = aSl.filter((x) => x.v > 0).sort((x, y) => y.v - x.v), aMax = aRank.length ? aRank[0].v : 1;
-        const domBars = `<div class="gr"><h3>People by domain <span class="note">${working.length} people · main domain each</span></h3><ul class="gd-l">${aRank.map((x) => {
-          const subs = ((DAREAS.find((d) => d[0] === x.n) || [0, 0, []])[2]).filter((d) => dc[d]).sort((u, v) => dc[v] - dc[u]).map((d) => `${d} ${dc[d]}`).join(' · ');
-          return `<li data-tip="${esc(x.n)}: ${x.v} ${x.v === 1 ? 'person' : 'people'} · ${pctOf(x.v, working.length)}${subs ? '\n' + esc(subs) : ''}"><span class="gd-n"><i style="background:${x.c}"></i>${esc(x.n)}</span><span class="gd-v"><b>${x.v}</b> · ${pctOf(x.v, working.length)}</span><span class="gd-b"><i style="width:${(100 * x.v) / aMax}%;background:${x.c}"></i></span>${subs && subs !== x.n + ' ' + x.v ? `<span class="gd-s">${esc(subs)}</span>` : ''}</li>`; }).join('')}</ul></div>`;
+        // People by function and People by domain: one card design, ranked bars in one neutral ink, what is inside each line under it, a click opens the names
+        const NW = working.length;
+        const groupBy = (pick, partOf) => { const g = {}; working.forEach((p) => { const k = pick(p.name); (g[k] = g[k] || []).push(p); });
+          return Object.entries(g).map(([n, l]) => { const c = {}; l.forEach((p) => { const k = partOf(p.name); c[k] = (c[k] || 0) + 1; });
+            const parts = Object.entries(c).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ');
+            return { n, v: l.length, parts: parts === `${n} ${l.length}` ? '' : parts, people: l.slice().sort((a, b) => a.name.localeCompare(b.name)) }; }).sort((a, b) => b.v - a.v || a.n.localeCompare(b.n)); };
+        const withP = (list) => { const r = lr(list.map((it) => it.v)); list.forEach((it, i) => { it.p = fp(r.v[i], r.d); }); list.sumP = Math.round(r.v.reduce((t, x) => t + x, 0) * 10) / 10; return list; };
+        const rankCard = (kind, title, sub, items) => { const max = Math.max(1, ...items.map((it) => it.v));
+          return `<div class="gr"><h3>${title}</h3><p class="gr-sub">${sub}${items.sumP && Math.abs(items.sumP - 100) > 0.05 ? ` · rounded (total ${items.sumP}%)` : ''}</p><ul class="gd-l">${items.map((it) => { const key = kind + ':' + it.n, open = S.fopen === key;
+            return `<li class="rk-i${open ? ' open' : ''}" data-fam="${esc(key)}" role="button" tabindex="0" aria-expanded="${open}"><span class="gd-n">${esc(it.n)}<em class="chv">${open ? '▾' : '▸'}</em></span><span class="gd-v"><b>${it.v}</b> · ${it.p}</span><span class="gd-b"><i style="width:${(100 * it.v) / max}%"></i></span>${it.parts ? `<span class="gd-s">${esc(it.parts)}</span>` : ''}${open ? `<span class="gd-names"><ul class="xnames">${it.people.map((p) => `<li><b>${esc(p.name)}</b>${isManual(p.name) ? ' <span class="mtag">manual</span>' : ''}<small>${fdHtml(p.name)}</small></li>`).join('')}</ul></span>` : ''}</li>`; }).join('')}</ul></div>`; };
+        const fCard = rankCard('f', 'People by function', `What they do · ${NW} people`, withP(groupBy((n) => famOf(roleOf(n)), (n) => fname(roleOf(n)))));
+        const dCard = rankCard('d', 'People by domain', `Where they work (main domain) · ${NW} people`, withP(groupBy((n) => areaOf(mainDom(n)), mainDom)));
         LAST.glance = { gSl, pSl, fSl, aSl };
         const topFam = fSl.slice().sort((x, y) => y.v - x.v)[0], topArea = aSl.slice().sort((x, y) => y.v - x.v)[0];
         return `<section class="glance" aria-label="At a glance">
           <div class="gtiles">
-            ${tile('people', S.period === 'now' ? 'People now' : 'People', working.length, '', was3 ? `${was3.size} last month · ${left3} left · ${joined3} joined` : `${S.minH} h or more on these projects`, dlt(dP))}
-            ${tile('effort', 'Effort', f1(ft), 'FTE', PV ? `${f1(PV.fte)} FTE last month · ${wdays} working days` : `${h1(totalSel)} h · ${wdays} working days`, PV ? dlt(ft - PV.fte, f1) : '')}
-            ${tile('projects', 'Active projects', proj.length, '', `${nDel} Delivery · ${nInt} Internal${PV ? ` · ${PV.nProj} last month` : ''}`, PV ? dlt(proj.length - PV.nProj) : '')}
-            ${tile('shared', 'Shared across projects', onMany.length, `of ${working.length}`, `on two or more projects (${pct(onMany.length, working.length)}%)`)}
+            ${tile('people', S.period === 'now' ? 'People now' : 'People', working.length, '', was3 ? `${was3.size} last month · ${left3} left · ${joined3} joined` : `${S.minH} h or more on these projects`, dlt(dP), '#matrix', 'grid')}
+            ${tile('effort', 'Effort', f1(ft), 'FTE', PV ? `${f1(PV.fte)} FTE last month · ${wdays} working days` : `${h1(totalSel)} h · ${wdays} working days`, PV ? dlt(Math.round(ft * 10) / 10 - Math.round(PV.fte * 10) / 10, f1) : '')}
+            ${tile('projects', 'Active projects', proj.length, '', `${nDel} Delivery · ${nInt} Internal${PV ? ` · ${PV.nProj} last month` : ''}`, PV ? dlt(proj.length - PV.nProj) : '', '#projects')}
+            ${tile('shared', 'Split their time', onMany.length, `of ${working.length}`, `10% or more on a second project (${pct(onMany.length, working.length)}%)`, '', '#matrix', 'sum')}
           </div>
           <div class="grings">
-            ${ring('Effort: Delivery vs Internal', gSl, pctOf(delMin, totalSel), 'on Delivery', (x) => `${pctOf(x.v, totalSel)} · ${h1(x.v)} h`)}
-            ${ring('Effort by project', pSl, top[0] ? pctOf(top[0].min, totalSel) : '—', top[0] ? top[0].x.name : '', (x) => `${pctOf(x.v, totalSel)} · ${h1(x.v)} h`, nDel && nInt ? pBands : null)}
-            ${ring('People by function', fSl, working.length, 'people', (x) => `${x.v} · ${pctOf(x.v, working.length)}`)}
-            ${domBars}
+            ${ring('Effort: Delivery vs Internal', gSl, GP('Delivery'), 'on Delivery', (x) => `${x.p} · ${x.hh}`)}
+            ${ring('Effort by project', pSl, top[0] ? SP(top[0].x.key) : '—', top[0] ? top[0].x.name : '', (x) => `${x.p}${x.hh ? ' · ' + x.hh : ''}`, nDel && nInt ? pBands : null)}
+            ${fCard}
+            ${dCard}
           </div>
           ${findings.length ? `<details class="gfind"><summary>Key findings, in words · ${dd(a)} – ${dd(b)}</summary><ul>${findings.map((f) => `<li>${f}</li>`).join('')}</ul></details>` : ''}
         </section>`;
       })()}
 
-      <div class="panel card">
+      <div class="panel card" id="projects">
         <div class="rb-h"><h2>Who is working on each project</h2><span class="note">most effort first · click a project for its people</span></div>
         <div class="plist">
           <div class="pr head"><div class="prh"><span class="pn">Project</span><span class="pp">People</span><span class="prl">Functions</span><span class="pf">FTE</span><span class="ph2">Hours</span><span class="ps">Share of effort</span><span class="chev"></span></div></div>
           ${big.map(projRow).join('')}
           ${small.length ? (S.small ? small.map(projRow).join('') + `<button class="linkb" id="small">▴ Hide the ${small.length === 1 ? 'smaller project' : small.length + ' smaller projects'}</button>` : `<button class="linkb" id="small">▸ ${small.length} smaller ${small.length === 1 ? 'project' : 'projects'} (${small.map((r) => r.x.key).join(', ')}) · ${h1(small.reduce((t, r) => t + r.min, 0))} h</button>`) : ''}
+          ${smallAll > 0 ? `<div class="pr psum"><div class="prh"><span class="pn"><i style="background:var(--s-other)"></i><b>Small projects</b><span>${smallKeys.length} under ${MIN_PROJECT_H} h each</span></span><span class="pp"></span><span class="prl"></span><span class="pf">${f1(fte(rows.reduce((t, p) => t + smallMin(p), 0)))}</span><span class="ph2">${fH(smallH)}</span><span class="ps"><span class="sbar"></span><b>${fp(smallAll, sd)}</b></span><span class="chev"></span></div></div>` : ''}
+          ${proj.length ? `<div class="pr psum tot"><div class="prh"><span class="pn"><b>Total</b></span><span class="pp"><b>${working.length}</b></span><span class="prl"></span><span class="pf">${f1(ft)}</span><span class="ph2">${h1(totalSel)} h</span><span class="ps"><span class="sbar"></span><b>${fp(100, sd)}</b></span><span class="chev"></span></div></div>` : ''}
           ${!proj.length ? '<div class="note">No active project selected.</div>' : ''}
         </div>
       </div>
@@ -658,8 +791,8 @@ h1 .per{font-weight:600;color:var(--muted)}
         <div class="scroll"><table>
           <thead>
             <tr class="gh"><th></th><th class="tot"></th>${S.edit ? '<th colspan="2"></th>' : ''}
-              ${nDel ? `<th colspan="${nDel}" class="ghc g-d" title="Delivery projects: hours and share of all the effort shown (small projects included)">Delivery<span>${pct(delMin, totalSel)}% of effort · ${h1(delMin)} h</span></th>` : ''}
-              ${nInt ? `<th colspan="${nInt}" class="ghc g-i gs" title="Internal projects (IT, operations, PMO, marketing): hours and share of all the effort shown (small projects included)">Internal<span>${pct(intMin, totalSel)}% of effort · ${h1(intMin)} h</span></th>` : ''}
+              ${nDel ? `<th colspan="${nDel}" class="ghc g-d" title="Delivery projects: hours and share of all the effort shown (small projects included)">Delivery<span>${GP('Delivery')} of effort · ${fH(gH.Delivery)}</span></th>` : ''}
+              ${nInt ? `<th colspan="${nInt}" class="ghc g-i gs" title="Internal projects (IT, operations, PMO, marketing): hours and share of all the effort shown (small projects included)">Internal<span>${GP('Internal')} of effort · ${fH(gH.Internal)}</span></th>` : ''}
               ${showSmall ? '<th class="ghc g-s"></th>' : ''}</tr>
             <tr><th>Team member</th><th class="tot" title="Hours on the selected projects in the period">Total h</th>${S.edit ? '<th>Function</th><th>Domain</th>' : ''}
             ${sel.map((x, i) => `<th class="ph${gcls(x, i)}" style="--c:${x.color}" title="${esc(x.name)} · ${x.group} · Jira key ${esc(x.key)}"><b>${esc(x.name)}</b><small>${rows.filter((p) => works(p.i, x.key)).length} people</small></th>`).join('')}
@@ -672,29 +805,30 @@ h1 .per{font-weight:600;color:var(--muted)}
             const totCell = (v, label) => `<td class="n tot"><span class="tbar"><i style="width:${Math.min(100, (100 * v) / maxSm)}%"></i></span><b>${label}</b></td>`;
             rows.forEach((p) => {
               const r = roleOf(p.name), t = M.tot.get(p.i) || 0, sm = selMin(p), nProj = sel.filter((x) => works(p.i, x.key)).length;
-              if (S.group && r !== last) { const n = rows.filter((q) => roleOf(q.name) === r).length; out += `<tr class="rgrp"><td colspan="${nCols}"><span class="gl">${esc(r)} · ${n}</span></td></tr>`; last = r; }
-              out += `<tr><td><div class="person"><span class="av" style="background:${p.color}">${esc(initials(p.name))}</span><span class="pnm">${esc(p.name)}${isManual(p.name) ? ' <span class="mtag">manual</span>' : ''}${nProj > 1 ? `<span class="multi" title="Working on ${nProj} of the selected projects">${nProj} projects</span>` : ''}${S.edit ? '' : `<small class="fd${isAuto(p.name) ? ' auto' : ''}" title="${isAuto(p.name) ? 'Domain inferred from their tickets' : ''}">${esc(funcLabel(p.name))}${domOf(p.name) ? ' · ' + esc(domOf(p.name)) : ''}</small>`}</span></div></td>
-                ${totCell(sm, h1(sm))}
+              const fam = famOf(r); if (S.group && fam !== last) { const n = rows.filter((q) => famOf(roleOf(q.name)) === fam).length; out += `<tr class="rgrp"><td colspan="${nCols}"><span class="gl">${esc(fam)} · ${n}</span></td></tr>`; last = fam; }
+              out += `<tr><td><div class="person"><span class="av" style="background:${p.color}">${esc(initials(p.name))}</span><span class="pnm">${esc(p.name)}${isManual(p.name) ? ' <span class="mtag">manual</span>' : ''}${nProj > 1 ? `<span class="multi" title="Working on ${nProj} of the selected projects">${nProj} projects</span>` : ''}${S.edit ? '' : `<small class="fd${isAuto(p.name) ? ' auto' : ''}${misfit(p.name) ? ' misfit' : ''}" title="${misfit(p.name) ? 'The main domain doesn’t fit the function: set them in Edit functions & domains' : isAuto(p.name) ? 'Domain inferred from their tickets' : ''}">${fdHtml(p.name)}</small>`}</span></div></td>
+                ${totCell(sm, (+personH.get(p.i)).toLocaleString('en-US', { maximumFractionDigits: 1 }))}
                 ${S.edit ? `<td><select class="role${r === 'Unassigned' ? ' unset' : ''}" data-who="${esc(p.name)}" aria-label="Function of ${esc(p.name)}">${ROLES.map((x) => `<option${x === r ? ' selected' : ''}>${x}</option>`).join('')}</select>${r !== 'Unassigned' ? `<select class="role2" data-who="${esc(p.name)}" aria-label="Second function of ${esc(p.name)}"><option value="">+ 2nd function</option>${ROLES.filter((x) => x !== 'Unassigned' && x !== r).map((x) => `<option${x === roles2[p.name] ? ' selected' : ''}>${x}</option>`).join('')}</select>` : ''}</td>
                 <td><select class="dom${isAuto(p.name) ? ' auto' : domsOf(p.name).length ? '' : ' unset'}" data-who="${esc(p.name)}" aria-label="Domain of ${esc(p.name)}" title="${isAuto(p.name) ? 'Inferred from their tickets (components, summaries, project): choose one to set it' : ''}">
                   <option value="">${guess[p.name] && guess[p.name].length ? `Auto: ${esc(guess[p.name].join(' · '))}` : 'No domain yet'}</option>
                   ${domains[p.name] && domains[p.name].length > 1 ? `<option value="__keep" selected>${esc(domains[p.name].join(' · '))}</option>` : ''}
-                  ${DOMAINS.map((x) => `<option${domains[p.name] && domains[p.name].length === 1 && x === domains[p.name][0] ? ' selected' : ''}>${x}</option>`).join('')}</select></td>` : ''}
+                  ${(() => { const opt = (x) => `<option${domains[p.name] && domains[p.name].length === 1 && x === domains[p.name][0] ? ' selected' : ''}>${x}</option>`, f = FITS[r];
+                    return f ? `<optgroup label="Fits ${esc(r)}">${DOMAINS.filter((x) => f.includes(x)).map(opt).join('')}</optgroup><optgroup label="Other domains">${DOMAINS.filter((x) => !f.includes(x)).map(opt).join('')}</optgroup>` : DOMAINS.map(opt).join(''); })()}</select></td>` : ''}
                 ${sel.map((x, i) => { const v = M.cell(p.i, x.key), sh = t ? v / t : 0, cls = (!v ? 'zero' : v < minM ? 'below' : '') + gcls(x, i);
-                  return `<td class="n cell ${cls}" style="${v >= minM && v ? `background:color-mix(in srgb, ${x.color} ${Math.round(8 + 50 * sh)}%, var(--panel))` : ''}" title="${esc(p.name)} · ${esc(x.name)}: ${h1(v)} h · ${pct(v, t)}% of their time${v && v < minM ? ' · below the threshold' : ''}">${!v ? '–' : S.unit === 'h' ? h1(v) : pct(v, t) + '%'}</td>`; }).join('')}
+                  return `<td class="n cell ${cls}" style="${v >= minM && v ? `background:color-mix(in srgb, var(--accent) ${Math.round(6 + 52 * sh)}%, var(--panel))` : ''}" title="${esc(p.name)} · ${esc(x.name)}: ${h1(v)} h · ${PP(p, x.key)} of their time${v && v < minM ? ' · below the threshold' : ''}">${!v ? '–' : S.unit === 'h' ? h1(v) : PP(p, x.key)}</td>`; }).join('')}
                 ${showSmall ? (() => { const v = smallMin(p), parts = smallKeys.filter((k) => M.cell(p.i, k) > 0).map((k) => `${k} ${h1(M.cell(p.i, k))} h`).join(', ');
-                  return `<td class="n cell oth" title="${esc(p.name)} · small projects: ${esc(parts || 'none')} · ${pct(v, t)}% of their time">${!v ? '–' : S.unit === 'h' ? h1(v) : pct(v, t) + '%'}</td>`; })() : ''}
+                  return `<td class="n cell oth" title="${esc(p.name)} · small projects: ${esc(parts || 'none')} · ${PP(p, 'small')} of their time">${!v ? '–' : S.unit === 'h' ? h1(v) : PP(p, 'small')}</td>`; })() : ''}
 </tr>`;
             });
             return out || `<tr><td colspan="${nCols}" class="state">No one matches the filters.</td></tr>`;
           })()}</tbody>
           <tfoot>
             <tr class="hc"><td>Headcount</td><td class="n tot"><b>${working.length} people</b></td>${S.edit ? '<td></td><td></td>' : ''}${sel.map((x, i) => `<td class="n${gcls(x, i)}">${rows.filter((p) => works(p.i, x.key)).length}</td>`).join('')}${showSmall ? '<td></td>' : ''}</tr>
-            <tr><td>Total</td><td class="n tot"><b>${h1(totalSel)} h</b></td>${S.edit ? '<td></td><td></td>' : ''}${sel.map((x, i) => { const v = rows.reduce((t, p) => t + M.cell(p.i, x.key), 0); return `<td class="n${gcls(x, i)}">${S.unit === 'h' ? h1(v) : pct(v, totalSel) + '%'}</td>`; }).join('')}${showSmall ? (() => { const v = rows.reduce((t, p) => t + smallMin(p), 0); return `<td class="n oth">${S.unit === 'h' ? h1(v) : pct(v, totalSel) + '%'}</td>`; })() : ''}</tr>
+            <tr><td>Total</td><td class="n tot"><b>${h1(totalSel)} h</b></td>${S.edit ? '<td></td><td></td>' : ''}${sel.map((x, i) => { const v = rows.reduce((t, p) => t + M.cell(p.i, x.key), 0); return `<td class="n${gcls(x, i)}">${S.unit === 'h' ? h1(v) : SP(x.key)}</td>`; }).join('')}${showSmall ? (() => { const v = rows.reduce((t, p) => t + smallMin(p), 0); return `<td class="n oth">${S.unit === 'h' ? h1(v) : fp(smallAll, sd)}</td>`; })() : ''}</tr>
           </tfoot>
         </table></div>
         <div class="key"><span><i style="background:color-mix(in srgb,var(--accent) 55%,var(--panel))"></i>darker: a bigger share of the person’s time</span><span><i style="background:var(--soft)"></i>grey number: below ${S.minH} h, not counted in the headcount</span><span><span class="multi">2 projects</span> working on more than one of the selected projects</span></div>
-        <div class="foot">${S.unit === 'pct' ? '% of their time: hours on the project ÷ all the hours the person logged in the period, in every project, so a person’s row adds up to 100% when all their work is in the groups shown (Small projects gathers the projects under ' + MIN_PROJECT_H + ' h). Total h: the person’s hours on the selected projects. Total row: each project’s share of the hours shown.' : 'Hours: exact hours logged in Tempo, worklogs on Won’t Do and duplicate tickets left out.'} Deactivated accounts are left out of every figure.</div>
+        <div class="foot">${S.unit === 'pct' ? '% of their time: hours on the project ÷ all the hours the person logged in the period, in every project, so a person’s row adds up to 100% when all their work is in the groups shown (Small projects gathers the projects under ' + MIN_PROJECT_H + ' h). Total h: the person’s hours on the selected projects. Total row: each project’s share of the hours shown.' : 'Hours: exact hours logged in Tempo, worklogs on Won’t Do and duplicate tickets left out.'} Deactivated accounts are left out of every figure. Percentages are rounded so that each set adds up to exactly 100%.</div>
         ` : (() => {
           // leaders' view: people whose time is split across projects, each as one 100% bar of their time
           // splitting = 10% or more of their time on a second project (a 1% meeting elsewhere is not a split)
@@ -702,14 +836,14 @@ h1 .per{font-weight:600;color:var(--muted)}
           const split = working.filter((p) => second(p) >= 0.1);
           split.sort((x, y) => second(y) - second(x) || x.name.localeCompare(y.name));
           const parts = (p) => { const t = M.tot.get(p.i) || 1;
-            return sel.map((x) => ({ n: x.name, c: x.color, v: M.cell(p.i, x.key) })).concat(smallMin(p) ? [{ n: 'Small projects', c: '#9aa4b2', v: smallMin(p) }] : [])
+            return sel.map((x) => ({ n: x.name, k: x.key, c: x.color, v: M.cell(p.i, x.key) })).concat(smallMin(p) ? [{ n: 'Small projects', k: 'small', c: '#9aa4b2', v: smallMin(p) }] : [])
               .filter((x) => x.v > 0).sort((x, y) => y.v - x.v).map((x) => Object.assign(x, { f: x.v / t })); };
           return `<p class="sumline"><b>${split.length} of ${working.length} people</b> split their time (10% or more on a second project); <b>${working.length - split.length}</b> work mainly on one.${split.length ? ' Most split first.' : ''}</p>
           <div class="splits">${split.map((p) => { const ps = parts(p), t = M.tot.get(p.i) || 0, rest = Math.max(0, t - ps.reduce((u, x) => u + x.v, 0));
             return `<div class="sp">
-              <span class="sp-who"><span class="av sm" style="background:${p.color}">${esc(initials(p.name))}</span><span><b>${esc(p.name)}${isManual(p.name) ? ' <span class="mtag">manual</span>' : ''}</b><small class="${isAuto(p.name) ? 'auto' : ''}">${esc(funcLabel(p.name))}${domOf(p.name) ? ' · ' + esc(domOf(p.name)) : ''}</small></span></span>
-              <span class="sp-bar" title="${esc(ps.map((x) => `${x.n} ${Math.round(100 * x.f)}% (${h1(x.v)} h)`).join(' · '))}${rest ? ` · other work ${Math.round((100 * rest) / (t || 1))}%` : ''}">${ps.map((x) => `<i style="width:${100 * x.f}%;background:${x.c}"></i>`).join('')}${rest ? `<i class="rest" style="width:${(100 * rest) / (t || 1)}%"></i>` : ''}</span>
-              <span class="sp-txt">${ps.slice(0, 3).map((x) => `<span><i style="background:${x.c}"></i>${esc(x.n)} <b>${Math.round(100 * x.f)}%</b></span>`).join('')}${ps.length > 3 ? `<span class="more">+${ps.length - 3}</span>` : ''}</span>
+              <span class="sp-who"><span class="av sm" style="background:${p.color}">${esc(initials(p.name))}</span><span><b>${esc(p.name)}${isManual(p.name) ? ' <span class="mtag">manual</span>' : ''}</b><small class="${isAuto(p.name) ? 'auto' : ''}">${fdHtml(p.name)}</small></span></span>
+              <span class="sp-bar" title="${esc(ps.map((x) => `${x.n} ${PP(p, x.k)} (${h1(x.v)} h)`).join(' · '))}${rest ? ` · other work ${PP(p, 'other')}` : ''}">${ps.map((x) => `<i style="width:${100 * x.f}%;background:${x.c}"></i>`).join('')}${rest ? `<i class="rest" style="width:${(100 * rest) / (t || 1)}%"></i>` : ''}</span>
+              <span class="sp-txt">${ps.slice(0, 3).map((x) => `<span><i style="background:${x.c}"></i>${esc(x.n)} <b>${PP(p, x.k)}</b></span>`).join('')}${ps.length > 3 ? `<span class="more">+${ps.length - 3}</span>` : ''}</span>
               <span class="sp-h">${h1(t)} h</span></div>`; }).join('') || '<div class="note">Nobody shown splits their time across projects.</div>'}</div>
           <div class="sp-foot"><span><i class="rest"></i>other work: projects not in the groups shown</span><button class="linkb" id="showgrid">Show the full grid (every person × every project) ▸</button></div>`;
         })()}
@@ -743,9 +877,14 @@ h1 .per{font-weight:600;color:var(--muted)}
         applyManual(); draw();
       };
     });
+    document.querySelectorAll('[data-pfam]').forEach((el) => { el.onclick = (e) => { e.stopPropagation(); S.pfam = S.pfam === el.dataset.pfam ? null : el.dataset.pfam; draw(); }; });
+    document.querySelectorAll('[data-fam]').forEach((el) => { const go = () => { S.fopen = S.fopen === el.dataset.fam ? null : el.dataset.fam; draw(); };
+      el.onclick = go; el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
+    // a tile that opens People × projects in a given view
+    document.querySelectorAll('a.gt-link[data-view]').forEach((el) => { el.onclick = (e) => { e.preventDefault(); S.grid = el.dataset.view === 'grid'; draw(); $('#matrix').scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
     $('#mview').onclick = (e) => { const bt = e.target.closest('button'); if (bt) { S.grid = bt.dataset.v === 'grid'; draw(); } };
     if ($('#showgrid')) $('#showgrid').onclick = () => { S.grid = true; draw(); $('#matrix').scrollIntoView({ block: 'start' }); };
-    document.querySelectorAll('a[href="#matrix"]').forEach((el) => { el.onclick = (e) => { e.preventDefault(); S.grid = true; S.edit = true; draw(); $('#matrix').scrollIntoView({ block: 'start' }); }; });
+    document.querySelectorAll('.dq a[href="#matrix"]').forEach((el) => { el.onclick = (e) => { e.preventDefault(); S.grid = true; S.edit = true; draw(); $('#matrix').scrollIntoView({ block: 'start' }); }; });
     document.querySelectorAll('select.role2').forEach((el) => { el.onchange = () => { savePerson(el.dataset.who, roleOf(el.dataset.who), domains[el.dataset.who] || [], el.value).then(draw); draw(); }; });
     document.querySelectorAll('select.role').forEach((el) => { el.onchange = () => { savePerson(el.dataset.who, el.value, domains[el.dataset.who] || []).then(draw); draw(); }; });
     document.querySelectorAll('select.dom').forEach((el) => { el.onchange = () => { if (el.value === '__keep') return; savePerson(el.dataset.who, roleOf(el.dataset.who), el.value ? [el.value] : []).then(draw); draw(); }; });
@@ -753,7 +892,7 @@ h1 .per{font-weight:600;color:var(--muted)}
     multi('#f-proj', 'Projects', 'projects', M.active.map((x) => ({ v: x.key, l: x.name, sw: x.color, r: h1(x.min) + ' h' })), (o) => `<span class="dots">${o.filter((x) => !S.projects || S.projects.includes(x.v)).slice(0, 5).map((x) => `<i style="background:${x.sw}"></i>`).join('')}</span>`);
     multi('#f-ppl', 'People', 'people', M.members.filter((p) => sel.some((x) => M.cell(p.i, x.key) > 0)).sort((x, y) => x.name.localeCompare(y.name)).map((p) => ({ v: p.name, l: p.name, nm: roleOf(p.name), r: h1(selMin(p)) + ' h' })));
     multi('#f-grp', 'Groups', 'groups', GROUPS.map((g) => ({ v: g, l: g })));
-    multi('#f-role', 'Functions', 'roles', ROLES.map((r) => ({ v: r, l: r, sw: RCOL[r], r: String(rows.length ? M.members.filter((p) => roleOf(p.name) === r && sel.some((x) => M.cell(p.i, x.key) > 0)).length : 0) })));
+    multi('#f-role', 'Functions', 'roles', ROLES.map((r) => ({ v: r, l: fname(r), r: String(rows.length ? M.members.filter((p) => roleOf(p.name) === r && sel.some((x) => M.cell(p.i, x.key) > 0)).length : 0) })));
   }
 
   // an Excel-style filter: search, (Select all), boxes, Clear / OK; null = everything
@@ -784,16 +923,22 @@ h1 .per{font-weight:600;color:var(--muted)}
   // ---------- Export ▸ Excel: a real .xlsx (Office Open XML, zipped here: no library) ----------
   const xmlEsc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const colName = (n) => { let s = ''; for (n++; n; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
-  // a cell: a number, a string, or { v, s } with a style (1 bold, 2 0.0, 3 0%, 4 bold 0.0, 5 bold 0%)
-  function sheetXml(rows, widths) {
+  // a cell: a number, a string, or { v, s } with a style: 1 bold, 2 0.0, 3 0%, 4 bold 0.0, 5 bold 0%, 6 title, 7 header, 8 note
+  // a row: an array of cells, or { c: cells, lvl: 1 } for a detail row (grouped under the row above, hidden until + is clicked)
+  function sheetXml(rows, widths, opt = {}) {
     const cell = (c, r, i) => {
       const ref = colName(i) + (r + 1), o = c && typeof c === 'object' ? c : { v: c }, st = o.s ? ` s="${o.s}"` : '';
       if (o.v === null || o.v === undefined || o.v === '') return o.s ? `<c r="${ref}"${st}/>` : '';
       return typeof o.v === 'number' ? `<c r="${ref}"${st}><v>${o.v}</v></c>` : `<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${xmlEsc(o.v)}</t></is></c>`;
     };
-    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
+    const outline = rows.some((r) => r && r.lvl);
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`
+      + `<sheetPr><outlinePr summaryBelow="0"/><pageSetUpPr fitToPage="1"/></sheetPr>`
+      + `<sheetViews><sheetView workbookViewId="0"${opt.grid === false ? ' showGridLines="0"' : ''}>${opt.freeze === false ? '' : '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'}</sheetView></sheetViews>`
+      + `<sheetFormatPr defaultRowHeight="15"${outline ? ' outlineLevelRow="1"' : ''}/>`
       + (widths ? `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>` : '')
-      + `<sheetData>${rows.map((r, ri) => `<row r="${ri + 1}">${r.map((c, ci) => cell(c, ri, ci)).join('')}</row>`).join('')}</sheetData></worksheet>`;
+      + `<sheetData>${rows.map((r, ri) => { const cs = Array.isArray(r) ? r : r.c; return `<row r="${ri + 1}"${r.lvl ? ` outlineLevel="${r.lvl}" hidden="1"` : ''}>${cs.map((c, ci) => cell(c, ri, ci)).join('')}</row>`; }).join('')}</sheetData>`
+      + `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup orientation="${opt.landscape ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0"/></worksheet>`;
   }
   const CRC = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
   const crc32 = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
@@ -813,56 +958,141 @@ h1 .per{font-weight:600;color:var(--muted)}
       { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   }
   function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); }
+  // the report as facts, for the exports: the header, the tiles, the projects with their people, people by function and by domain
+  function reportFacts() {
+    const L = LAST, M = L.M, H = (m) => Math.round(m / 6) / 10, frac = (v, w) => (w ? v / w : 0);
+    const fd = (n) => ({ fn: funcLabel(n), dom: domOf(n), doms: domsOf(n) });
+    // shares as { v: percent, d: decimals }, the rounded figures of the page (each set adds up to 100%)
+    const projects = L.proj.map((r) => ({ name: r.x.name, group: r.x.group, color: r.x.color, n: r.w.length, fte: L.fte(r.min), h: L.projH[r.x.key], share: { v: L.shareP[r.x.key] || 0, d: L.sd },
+      people: r.ppl.slice().sort((p, q) => M.cell(q.i, r.x.key) - M.cell(p.i, r.x.key)).map((p) => { const v = M.cell(p.i, r.x.key), ip = L.projPct(r), tp = L.personPct(p);
+        return Object.assign({ name: p.name, manual: isManual(p.name), under: !L.works(p.i, r.x.key), h: L.projHrs(r).get(p.i) || 0, ofProject: { v: ip.m.get(p.i) || 0, d: ip.d }, ofTime: { v: tp.k[r.x.key] || 0, d: tp.d } }, fd(p.name)); }) }));
+    const smallH = L.smallH, small = L.smallAll > 0 ? { n: L.smallKeys.length, h: smallH, fte: L.fte(L.rows.reduce((t, p) => t + L.smallMin(p), 0)), share: { v: L.smallAll, d: L.sd } } : null;
+    const group = (pick, order, colors) => { const g = {}; L.working.forEach((p) => { const k = pick(p.name); (g[k] = g[k] || []).push(p); });
+      const ks = order.filter((k) => g[k]), r = L.lr(ks.map((k) => g[k].length));
+      return ks.map((k, i) => ({ name: k, color: colors[k] || 'var(--s-other)', n: g[k].length, share: { v: r.v[i], d: r.d },
+        people: g[k].slice().sort((a, b) => a.name.localeCompare(b.name)).map((p) => Object.assign({ name: p.name, manual: isManual(p.name), main: mainDom(p.name), role0: fname(roleOf(p.name)), h: L.personH.get(p.i) }, fd(p.name))) })).sort((a, b) => b.n - a.n); };
+    const functions = group((n) => famOf(roleOf(n)), ROLES, RCOL).map((g) => {
+      const c = {}; g.people.forEach((p) => { c[p.role0] = (c[p.role0] || 0) + 1; });
+      return Object.assign(g, { parts: Object.entries(c).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(' · ') }); });
+    const domains = group((n) => areaOf(mainDom(n)), DAREAS.map((x) => x[0]).concat(['No domain yet']), DCOL).map((g) => {
+      const c = {}; g.people.forEach((p) => { c[p.main] = (c[p.main] || 0) + 1; });
+      return Object.assign(g, { parts: Object.entries(c).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(' · ') }); });
+    // a tile: label, value (with its unit), and the detail line led by the change against last month
+    const tiles = [...document.querySelectorAll('.glance .gt')].map((t) => { const v = t.querySelector('.gt-v'), u = v.querySelector('small'), dl = v.querySelector('.gt-d');
+      return { k: t.querySelector('.gt-k').textContent, v: (v.firstChild.textContent + (u ? ' ' + u.textContent : '')).trim(), s: (dl ? dl.textContent.trim() + ' vs last month · ' : '') + t.querySelector('.gt-s').textContent }; });
+    return { title: $('h1').textContent.replace(/\s+/g, ' ').trim(), headline: $('#hl').textContent, sub: $('#hl2').textContent, asof: $('#asof').textContent,
+      tiles, groups: ((L.glance && L.glance.gSl) || []).map((g) => Object.assign({}, g, { share: { v: L.gP[g.n] || 0, d: L.gd } })), total: L.totalSel, projects, small, functions, domains, minH: S.minH, file: `active-projects_${L.a}_to_${L.b}` };
+  }
+
+  // ---------- Export ▸ Excel: one Report sheet, top-down; the people behind each line open with + (grouped rows) ----------
   function exportXlsx() {
     if (!LAST) return;
-    const L = LAST, { M } = L, B = (v) => ({ v, s: 1 }), N = (m) => ({ v: Math.round(m / 6) / 10, s: 2 }), P = (v, w) => ({ v: w ? Math.round((1000 * v) / w) / 1000 : 0, s: 3 });
-    const F = (m) => ({ v: Math.round(L.fte(m) * 10) / 10, s: 2 }), period = `${dd(L.a)} – ${dd(L.b)}`;
-    const plain = (h) => h.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&quot;/g, '"');
-    const G = L.glance || {};
-    const part = (title, sl, tot, hrs) => [[B(title), B(hrs ? 'Hours' : 'People'), B('Share')]].concat((sl || []).filter((x) => x.v > 0).map((x) => [x.n, hrs ? N(x.v) : x.v, P(x.v, tot)]), [[]]);
-    const summary = [[B('Active Projects')], ['Period', period], ['Data synced', new Date(D.snap.asOf).toLocaleString()], [],
-      [B('At a glance'), B('Value'), B('Note')],
-      ['People', L.working.length, `${S.minH} h or more on these projects`], ['Effort (FTE)', F(L.totalSel), `${Math.round(L.totalSel / 6) / 10} h · ${L.wdays} working days`],
-      ['Active projects', L.proj.length, `${L.proj.filter((r) => r.x.group === 'Delivery').length} Delivery · ${L.proj.filter((r) => r.x.group !== 'Delivery').length} Internal`],
-      ['Shared across projects', L.onMany.length, 'people on two or more projects'], []]
-      .concat(part('Effort by group', G.gSl, L.totalSel, true), part('Effort by project', G.pSl, L.totalSel, true), part('People by function', G.fSl, L.working.length), part('People by domain', G.aSl, L.working.length),
-        [[B('Key findings')]], L.findings().map((f) => [plain(f)]));
-    const projects = [[B('Project'), B('Group'), B('People'), B('FTE'), B('Hours'), B('Share of effort')]]
-      .concat(L.proj.map((r) => [r.x.name, r.x.group, r.w.length, F(r.min), N(r.min), P(r.min, L.totalSel)]))
-      .concat([[B('Total'), '', { v: L.working.length, s: 1 }, { v: Math.round(L.ft * 10) / 10, s: 4 }, { v: Math.round(L.totalSel / 6) / 10, s: 4 }, { v: 1, s: 5 }]]);
-    const head = [B('Team member'), B('Function'), B('Domain')].concat(L.sel.map((x) => B(x.name)), L.showSmall ? [B(`Small projects (under ${MIN_PROJECT_H} h)`)] : [], [B('Total')]);
-    const matrix = (pct) => [head].concat(L.rows.map((p) => {
-      const t = M.tot.get(p.i) || 0, sm = L.selMin(p);
-      return [p.name, funcLabel(p.name), domOf(p.name)].concat(L.sel.map((x) => { const v = M.cell(p.i, x.key); return v ? (pct ? P(v, t) : N(v)) : ''; }), L.showSmall ? [L.smallMin(p) ? (pct ? P(L.smallMin(p), t) : N(L.smallMin(p))) : ''] : [], [pct ? P(sm, t) : N(sm)]);
-    })).concat([[B('Headcount'), '', ''].concat(L.sel.map((x) => ({ v: L.rows.filter((p) => L.works(p.i, x.key)).length, s: 1 })), L.showSmall ? [''] : [], [{ v: L.working.length, s: 1 }]),
-      [B('Total'), '', ''].concat(L.sel.map((x) => { const v = L.rows.reduce((t, p) => t + M.cell(p.i, x.key), 0); return pct ? { v: L.totalSel ? Math.round((1000 * v) / L.totalSel) / 1000 : 0, s: 5 } : { v: Math.round(v / 6) / 10, s: 4 }; }), L.showSmall ? [(() => { const v = L.rows.reduce((t, p) => t + L.smallMin(p), 0); return pct ? { v: L.totalSel ? Math.round((1000 * v) / L.totalSel) / 1000 : 0, s: 5 } : { v: Math.round(v / 6) / 10, s: 4 }; })()] : [], [pct ? { v: 1, s: 5 } : { v: Math.round(L.totalSel / 6) / 10, s: 4 }])]);
-    const sheets = [['Summary', summary, [30, 22, 40]], ['Projects', projects, [30, 12, 9, 8, 10, 15]],
-      ['People x projects (%)', matrix(true), [28, 18, 16].concat(L.sel.map(() => 17), [16])], ['People x projects (h)', matrix(false), [28, 18, 16].concat(L.sel.map(() => 17), [16])]];
-    const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.0"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="6"><xf/><xf fontId="1" applyFont="1"/><xf numFmtId="164" applyNumberFormat="1"/><xf numFmtId="9" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" applyNumberFormat="1" applyFont="1"/><xf numFmtId="9" fontId="1" applyNumberFormat="1" applyFont="1"/></cellXfs></styleSheet>`;
+    const R = reportFacts(), L = LAST, M = L.M, B = (v) => ({ v, s: 1 }), Hh = (v) => ({ v, s: 2 }), Pc = (o) => ({ v: Math.round(o.v * 100) / 10000, s: [3, 9, 11][o.d] || 11 }), T = (v) => ({ v, s: 7 }), detail = (c) => ({ c, lvl: 1 });
+    const rows = [[{ v: R.title, s: 6 }], [B(R.headline)], [R.sub], [{ v: R.asof + ' · Click + on the left to see the people.', s: 8 }], [],
+      [T('At a glance'), T('Value'), T('Detail'), T(''), T(''), T(''), T(''), T('')]].concat(R.tiles.map((t) => [t.k, B(t.v), t.s]),
+      R.groups.filter((g) => g.v > 0).map((g) => [`Effort: ${g.n}`, Pc(g.share), L.fH(L.gH[g.n])]), [[]],
+      [[T('Project / person'), T('Group / function'), T('Domain'), T('People'), T('FTE'), T('Hours'), T('Share'), T('Of their time')]]);
+    const nm = (p) => '   ' + p.name + (p.manual ? ' (manual)' : '') + (p.under ? ` (under ${R.minH} h, not counted)` : '');
+    R.projects.forEach((r) => { rows.push([B(r.name), r.group, '', B(r.n), Hh(Math.round(r.fte * 10) / 10), Hh(r.h), Pc(r.share)]);
+      r.people.forEach((p) => rows.push(detail([nm(p), p.fn, p.dom, '', '', Hh(p.h), Pc(p.ofProject), Pc(p.ofTime)]))); });
+    if (R.small) rows.push([B('Small projects'), `${R.small.n} under ${MIN_PROJECT_H} h each`, '', '', Hh(Math.round(R.small.fte * 10) / 10), Hh(R.small.h), Pc(R.small.share)]);
+    rows.push([B('Total'), '', '', B(L.working.length), { v: Math.round(L.ft * 10) / 10, s: 4 }, { v: Math.round(L.totalSel / 6) / 10, s: 4 }, { v: 1, s: [5, 10, 12][L.sd] || 12 }]);
+    rows.push([], [T('Function / person'), T('Functions inside / function'), T('Domain'), T('People'), T(''), T('Hours'), T('Share'), T('')]);
+    R.functions.forEach((g) => { rows.push([B(g.name), g.parts !== g.name + ' ' + g.n ? g.parts : '', '', B(g.n), '', '', Pc(g.share)]); g.people.forEach((p) => rows.push(detail([nm(p), p.fn, p.dom, '', '', Hh(p.h)]))); });
+    rows.push([], [T('Domain area / person'), T('Function'), T('Domains inside / domain'), T('People'), T(''), T('Hours'), T('Share'), T('')]);
+    R.domains.forEach((g) => { rows.push([B(g.name), '', g.parts !== g.name + ' ' + g.n ? g.parts : '', B(g.n), '', '', Pc(g.share)]); g.people.forEach((p) => rows.push(detail([nm(p), p.fn, p.dom, '', '', Hh(p.h)]))); });
+    rows.push([], [{ v: `Hours logged in Tempo. A person counts on a project from ${R.minH} h in the period. Share of time = hours on the project ÷ all their hours. Manual = time entered by hand. Delivery / Internal = Jira project category. Percentages are rounded so that each set adds up to exactly 100%.`, s: 8 }]);
+    // appendix: people × projects, % of each person's time
+    const head = [B('Team member'), B('Function'), B('Domain')].concat(L.sel.map((x) => B(x.name)), L.showSmall ? [B(`Small projects (under ${MIN_PROJECT_H} h)`)] : [], [B('Hours')]);
+    const grid = [head].concat(L.rows.map((p) => { const t = M.tot.get(p.i) || 0;
+      return [p.name, funcLabel(p.name), domOf(p.name)].concat(L.sel.map((x) => { const v = M.cell(p.i, x.key); const o = L.personPct(p); return v ? Pc({ v: o.k[x.key] || 0, d: o.d }) : ''; }), L.showSmall ? [L.smallMin(p) ? Pc({ v: L.personPct(p).small, d: L.personPct(p).d }) : ''] : [], [Hh(L.personH.get(p.i))]); }));
+    const sheets = [['Report', rows, [32, 28, 30, 8, 7, 10, 8, 12], { freeze: false, grid: false }], ['People x projects', grid, [26, 24, 30].concat(L.sel.map(() => 14), L.showSmall ? [14] : [], [10]), { landscape: true }]];
+    const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.0"/><numFmt numFmtId="165" formatCode="0.0%"/></numFmts>`
+      + `<fonts count="5"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font><font><b/><sz val="14"/><color rgb="FF1F3A5F"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><i/><sz val="9"/><color rgb="FF5A6472"/><name val="Arial"/></font></fonts>`
+      + `<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F3A5F"/><bgColor indexed="64"/></patternFill></fill></fills>`
+      + `<borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="13"><xf/><xf fontId="1" applyFont="1"/><xf numFmtId="164" applyNumberFormat="1"/><xf numFmtId="9" applyNumberFormat="1"/>`
+      + `<xf numFmtId="164" fontId="1" applyNumberFormat="1" applyFont="1"/><xf numFmtId="9" fontId="1" applyNumberFormat="1" applyFont="1"/><xf fontId="2" applyFont="1"/><xf fontId="3" fillId="2" applyFont="1" applyFill="1"/><xf fontId="4" applyFont="1"/><xf numFmtId="165" applyNumberFormat="1"/><xf numFmtId="165" fontId="1" applyNumberFormat="1" applyFont="1"/><xf numFmtId="10" applyNumberFormat="1"/><xf numFmtId="10" fontId="1" applyNumberFormat="1" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
     const files = [['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((x, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
       ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
       ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((x, i) => `<sheet name="${xmlEsc(x[0])}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`],
       ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((x, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
-      ['xl/styles.xml', styles]].concat(sheets.map((x, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(x[1], x[2])]));
-    download(zip(files), `active-projects_${L.a}_to_${L.b}.xlsx`);
+      ['xl/styles.xml', styles]].concat(sheets.map((x, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(x[1], x[2], x[3])]));
+    download(zip(files), R.file + '.xlsx');
   }
 
-  // ---------- Export ▸ HTML: the report as it reads now (glance, projects, people × projects), no filters or editing ----------
+  // ---------- Export ▸ HTML: the top of the page (headline, tiles, charts), then the people behind each line, one click away ----------
+  // <details> open and close without any script, so the file works offline, in a mail attachment and in print (closed)
   function exportHtml() {
     if (!LAST) return;
-    const keep = { exp: S.exp, small: S.small, edit: S.edit, grid: S.grid, open: S.open, rules: S.rules };
-    Object.assign(S, { exp: new Set(), small: true, edit: false, grid: true, open: null, rules: false }); draw();
-    const app = $('#app').cloneNode(true), head = $('header.top > div').innerHTML, { a, b } = LAST;
-    Object.assign(S, keep); draw();
-    app.querySelectorAll('.bar, .dq, .gridtools, .maned, #mview, .linkb, .chev, .rb-h .note, .sp-foot').forEach((e) => e.remove());
-    app.querySelectorAll('details').forEach((d) => d.setAttribute('open', ''));
-    app.querySelectorAll('button.prh').forEach((bt) => { const d = document.createElement('div'); d.className = 'prh'; d.innerHTML = bt.innerHTML; bt.replaceWith(d); });
-    app.querySelectorAll('[title]').forEach((e) => { e.dataset.tip = e.getAttribute('title'); e.removeAttribute('title'); });
-    const html = `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Active Projects · ${dd(a)} – ${dd(b)}</title>
-${document.querySelector('style').outerHTML}<style>.scroll{max-height:none}.prh{cursor:default}.pr:not(.head) .prh:hover{background:none}</style></head>
-<body><div class="wrap"><header class="top"><div>${head}</div></header>
-${app.innerHTML}</div><script>(${tooltips.toString()})();<\/script></body></html>`;
-    download(new Blob([html], { type: 'text/html' }), `active-projects_${a}_to_${b}.html`);
+    const R = reportFacts(), x = esc, hh = (v) => v.toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' h', pc = (o) => (+o.v).toFixed(o.d) + '%';
+    const gl = $('.glance').cloneNode(true);
+    // the charts' legends open their people, as on the page: People by function (each family), People by domain (each area)
+    gl.querySelectorAll('.gfind, .gd-names').forEach((e) => e.remove());
+    let k = 0;
+    const tagsOf = (p) => p.doms.map((d) => `<span class="dtag">${x(d)}</span>`).join('');
+    const namesUl = (list) => `<ul class="xnames">${list.map((p) => `<li><b>${x(p.name)}</b>${p.manual ? ' <span class="mtag">manual</span>' : ''}<small><span class="fl">${x(p.fn)}</span>${p.doms.length ? `<span class="dtags">${tagsOf(p)}</span>` : ''}</small></li>`).join('')}</ul>`;
+    gl.querySelectorAll('.gd-l > li[data-fam]').forEach((li) => { const [kind, ...rest] = li.dataset.fam.split(':'), name = rest.join(':'), g = (kind === 'f' ? R.functions : R.domains).find((y) => y.name === name);
+      li.removeAttribute('data-fam'); li.classList.remove('open'); const c = li.querySelector('.chv'); if (c) c.textContent = '▸'; if (!g) return;
+      const id = 'xo' + k++; li.setAttribute('data-open', id); li.setAttribute('aria-expanded', 'false');
+      const n = document.createElement('span'); n.className = 'gd-names'; n.id = id; n.hidden = true; n.innerHTML = namesUl(g.people); li.appendChild(n); });
+    const who = (p, cols) => `<li${p.under ? ` class="dim" data-tip="Under ${R.minH} h on this project: not counted in its people"` : ''}><span class="xn">${x(p.name)}${p.manual ? ' <span class="mtag">manual</span>' : ''}</span><span class="xr">${x(p.fn)}</span><span class="dtags">${tagsOf(p)}</span>${cols}</li>`;
+    const sec = (title, head, items) => `<section class="xs"><h2>${title}</h2><div class="xh ${head[0]}">${head.slice(1).map((h) => `<span>${h}</span>`).join('')}</div>${items}</section>`;
+    gl.querySelectorAll('a.gt-link[data-view]').forEach((a) => { a.setAttribute('href', '#grid'); a.removeAttribute('data-view'); a.setAttribute('title', 'Go to People × projects'); });
+    const proj = sec('<span id="projects">Who is working on each project</span>', ['g5', 'Project', 'People', 'FTE', 'Hours', 'Share'], R.projects.map((r) => `<details><summary class="g5"><span class="xt"><i style="background:${r.color}"></i><b>${x(r.name)}</b><small>${r.group}</small></span><span>${r.n}</span><span>${r.fte.toFixed(1)}</span><span>${hh(r.h)}</span><span>${pc(r.share)}</span></summary>
+      <ul class="xl p"><li class="xlh"><span>Person</span><span>Function</span><span>Domain</span><span>Hours</span><span>Of ${x(r.name)}</span><span>Of their time</span></li>${r.people.map((p) => who(p, `<span>${hh(p.h)}</span><span>${pc(p.ofProject)}</span><span>${pc(p.ofTime)}</span>`)).join('')}</ul></details>`).join('') + (R.small ? `<div class="xsum g5"><span class="xt"><i style="background:var(--s-other)"></i><b>Small projects</b><small>${R.small.n} under ${MIN_PROJECT_H} h each</small></span><span></span><span>${R.small.fte.toFixed(1)}</span><span>${hh(R.small.h)}</span><span>${pc(R.small.share)}</span></div>` : '')
+      + `<div class="xsum g5 tot"><span class="xt"><b>Total</b></span><span>${LAST.working.length}</span><span>${LAST.ft.toFixed(1)}</span><span>${hh(Math.round(LAST.totalSel / 6) / 10)}</span><span>${pc({ v: 100, d: LAST.sd })}</span></div>`);
+    // people × projects: % of each person's time, one hue for every column (comparable), rows grouped by function, hours on hover
+    const L = LAST, M = L.M, minM = S.minH * 60, sel = L.sel, nD = sel.filter((y) => y.group === 'Delivery').length, nI = sel.length - nD;
+    const gs = (y, i) => (i > 0 && sel[i - 1].group !== y.group ? ' gs g-i' : '');
+    const fo = ROLES, famP = (p) => famOf(roleOf(p.name));
+    const people = L.rows.slice().sort((p, q) => fo.indexOf(famP(p)) - fo.indexOf(famP(q)) || L.selMin(q) - L.selMin(p));
+    const cellOf = (p, v, label) => { const t = M.tot.get(p.i) || 0, sh = t ? v / t : 0, o = L.personPct(p), ps = (+(label.k === 'small' ? o.small : o.k[label.k] || 0)).toFixed(o.d) + '%';
+      return `<td class="n cell${!v ? ' zero' : v < minM ? ' below' : ''}${label.cls}"${v >= minM ? ` style="background:color-mix(in srgb, var(--accent) ${Math.round(6 + 52 * sh)}%, var(--panel))"` : ''} ${v ? ` data-tip="${x(p.name)} · ${x(label.n)}: ${h1(v)} h · ${ps} of their time${v < minM ? ' · under ' + S.minH + ' h, not counted' : ''}"` : ''}>${v ? ps : '–'}</td>`; };
+    let lastF = null, body = '';
+    const nCol = 2 + sel.length + (L.showSmall ? 1 : 0);
+    people.forEach((p) => {
+      const f = famP(p);
+      if (f !== lastF) { body += `<tr class="rgrp"><td colspan="${nCol}"><span class="gl">${x(f)} · ${people.filter((q) => famP(q) === f).length}</span></td></tr>`; lastF = f; }
+      body += `<tr><td><span class="xgn">${x(p.name)}${isManual(p.name) ? ' <span class="mtag">manual</span>' : ''}</span><small>${fdHtml(p.name)}</small></td><td class="n tot"><b>${(+L.personH.get(p.i)).toLocaleString('en-US', { maximumFractionDigits: 1 })}</b></td>`
+        + sel.map((y, i) => cellOf(p, M.cell(p.i, y.key), { n: y.name, k: y.key, cls: gs(y, i) })).join('') + (L.showSmall ? cellOf(p, L.smallMin(p), { n: 'Small projects', k: 'small', cls: ' oth' }) : '') + '</tr>';
+    });
+    const colSum = (fn) => L.rows.reduce((t, p) => t + fn(p), 0);
+    const grid = `<section class="xs" id="grid"><h2>People × projects</h2><details class="xgd"><summary><span class="xt"><b>${people.length} people × ${sel.length} projects</b><small>% of each person’s time · hover a cell for hours</small></span></summary>
+      <div class="xg"><table><thead><tr class="gh"><th></th><th class="tot"></th>${nD ? `<th colspan="${nD}" class="ghc g-d">Delivery</th>` : ''}${nI ? `<th colspan="${nI}" class="ghc g-i gs">Internal</th>` : ''}${L.showSmall ? '<th class="ghc g-s"></th>' : ''}</tr>
+      <tr><th>Person</th><th class="tot">Hours</th>${sel.map((y, i) => `<th class="ph${gs(y, i)}" style="--c:${y.color}"><b>${x(y.name)}</b></th>`).join('')}${L.showSmall ? `<th class="ph oth"><b>Small projects</b><small>under ${MIN_PROJECT_H} h each</small></th>` : ''}</tr></thead>
+      <tbody>${body}</tbody><tfoot><tr class="hc"><td>People</td><td class="n tot"><b>${L.working.length}</b></td>${sel.map((y, i) => `<td class="n${gs(y, i)}">${L.rows.filter((p) => L.works(p.i, y.key)).length}</td>`).join('')}${L.showSmall ? '<td></td>' : ''}</tr>
+      <tr><td>Share of effort</td><td class="n tot"><b>${h1(L.totalSel)} h</b></td>${sel.map((y, i) => `<td class="n${gs(y, i)}">${pc({ v: L.shareP[y.key] || 0, d: L.sd })}</td>`).join('')}${L.showSmall ? `<td class="n oth">${pc({ v: L.smallAll, d: L.sd })}</td>` : ''}</tr></tfoot></table></div>
+      <div class="key"><span><i style="background:color-mix(in srgb,var(--accent) 45%,var(--panel))"></i>darker = bigger share of the person’s time</span><span>grey number = under ${S.minH} h, not counted</span><span>a row adds up to 100% of the person’s hours</span></div></details></section>`;
+    const css = `.xs{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 16px;margin-top:12px}.xs h2{font-size:15px;margin:0 0 6px}
+.xh,.xs summary{display:grid;gap:12px;align-items:center}.g5{grid-template-columns:minmax(0,1fr) 60px 60px 90px 60px}.g3{grid-template-columns:minmax(0,1fr) 60px 60px}
+.xh{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding:0 2px 6px 18px;border-bottom:1px solid var(--line)}.xh span:not(:first-child),.xs summary>span:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+.xs details{border-bottom:1px solid var(--line)}.xs summary{list-style:none;cursor:pointer;padding:8px 2px;font-size:13.5px}.xs summary::-webkit-details-marker{display:none}.xs summary:hover{background:var(--soft)}
+.xs summary .xt::before{content:"▸";color:var(--muted);font-size:11px;margin-right:6px}.xs details[open]>summary .xt::before{content:"▾"}
+.xt{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}.xt i{width:10px;height:10px;border-radius:3px;flex:none}.xt small{color:var(--muted);font-size:12px}
+.xl{list-style:none;margin:0 0 10px 18px;padding:0;font-size:12.5px}.xl li{display:grid;gap:10px;padding:4px 0;border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent);align-items:baseline}
+.xl.p li{grid-template-columns:minmax(130px,1fr) minmax(0,1fr) minmax(0,1.3fr) 70px 90px 90px}
+.xl li>span:nth-child(n+4){text-align:right;font-variant-numeric:tabular-nums}.xl .dtags{margin-top:0}.xl .xn{font-weight:600}.xl .xr{color:var(--fg2)}.xl li.xlh{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;border-top:0}
+.xl li.dim{opacity:.55}.xfoot{font-size:12px;color:var(--muted);margin:12px 2px}.xsum{display:grid;gap:12px;align-items:center;padding:8px 2px 8px 18px;font-size:13.5px;border-bottom:1px solid var(--line)}.xsum>span:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}.xsum.tot{font-weight:700;border-bottom:0}.xsum .xt::before{content:none}#grid,#projects{scroll-margin-top:16px}
+[hidden]{display:none!important}
+.xnames{list-style:none;margin:4px 0 6px;padding:0 0 0 8px;border-left:2px solid var(--line);display:grid;gap:3px}.xnames li{display:block!important;text-align:left;font-size:12px;line-height:1.35;color:var(--fg)}.xnames b{font-weight:600}.xnames small{display:block;font-size:11px;color:var(--muted)}
+.gd-l li[data-open]{cursor:pointer;border-radius:6px;padding:2px 4px;margin:0 -4px}.gd-l li[data-open]:hover,.gd-l li[aria-expanded=true]{background:var(--soft)}.gd-l .chv{font-style:normal;color:var(--muted);font-size:10px;margin-left:5px}.gd-names{grid-column:1 / -1}
+[data-open]:focus-visible{outline:2px solid var(--accent)}
+@media (max-width:760px){.g5{grid-template-columns:1fr 44px 60px}.g5>span:nth-child(3),.g5>span:nth-child(4){display:none}.xl.p li{grid-template-columns:1fr 70px}.xl.p li>span:nth-child(2),.xl.p li>span:nth-child(3),.xl.p li>span:nth-child(4),.xl.p li>span:nth-child(6){display:none}}
+.xgd>summary{display:block;padding:8px 2px}.xg{overflow:auto;max-height:78vh;margin-top:8px;border:1px solid var(--line);border-radius:10px}
+.xg table{font-size:12.5px}.xg td:first-child,.xg th:first-child{white-space:normal;width:190px;min-width:190px;max-width:190px}.xg th.tot,.xg td.tot{left:190px;min-width:64px}
+.xg .xgn{font-weight:600;display:block}.xg td small{display:block;font-size:11px;line-height:1.3;color:var(--muted)}.xg thead th.ph{min-width:64px;max-width:96px}.xg thead th.ph b{font-size:12px}
+@media print{.xs{break-inside:auto}.xs summary:hover{background:none}.xg{max-height:none;overflow:visible}}`;
+    const html = `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${x(R.title)}</title>
+${document.querySelector('style').outerHTML}<style>${css}</style></head>
+<body><div class="wrap"><header class="top"><div><h1>${x(R.title)}</h1><p class="hl">${x(R.headline)}</p><p class="hl2">${x(R.sub)}</p><div class="asof">${x(R.asof)} · click a line to see its people</div></div></header>
+${gl.outerHTML}${proj}${grid}
+<p class="xfoot">Hours logged in Tempo. A person counts on a project from ${R.minH} h in the period. Of their time = hours on the project ÷ all their hours. Manual = time entered by hand. Delivery / Internal = Jira project category. Percentages are rounded so that each set adds up to exactly 100%.</p></div>
+<script>(${tooltips.toString()})();
+document.addEventListener('click', (e) => { const g = e.target.closest('a[href="#grid"]'); if (g) { const d = document.querySelector('#grid details'); if (d) d.open = true; } });
+document.addEventListener('click', (e) => { const t = e.target.closest('[data-open]'); if (!t) return; const el = document.getElementById(t.dataset.open); if (!el) return;
+  el.hidden = !el.hidden; t.setAttribute('aria-expanded', String(!el.hidden)); const c = t.querySelector('.chv'); if (c) c.textContent = el.hidden ? '▸' : '▾'; });
+document.addEventListener('keydown', (e) => { const t = e.target.closest && e.target.closest('[data-open]'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.click(); } });<\/script></body></html>`;
+    download(new Blob([html], { type: 'text/html' }), R.file + '.html');
   }
   $('#xlsx').onclick = () => { try { exportXlsx(); } catch (e) { alert('Excel export failed: ' + e.message); } };
   $('#html').onclick = () => { try { exportHtml(); } catch (e) { alert('HTML export failed: ' + e.message); } };
